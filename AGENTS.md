@@ -22,11 +22,11 @@ Before implementing or modifying behavior, treat these documents as the authorit
 
 1. **100% Pure Rust & Zero WebView:** Never introduce Electron, Tauri/OS WebView, Chromium, Node.js, or external CLI runtime dependencies (such as `mermaid-cli`). Keep C/C++ build dependencies out of the default build.
 2. **Strict 5-Crate Architecture Boundaries (`TECH-02`):**
-   - `crates/penna-core`: `DocumentIr`, `pulldown-cmark`, Alerts/Carousel/Frontmatter/TOC, byte-span surgical edits. **Forbids** file I/O (`std::fs`, `notify`, `tempfile`), OS dialogs (`rfd`), sibling crates, and any GUI crate.
-   - `crates/penna-editor`: `ropey` buffer, selections, Undo/Redo transactions, smart continuation, slash-command text insertion, line/offset mapping. **Forbids** GUI event loops/frameworks, `penna-render`, `penna-fs`, `penna-app`.
-   - `crates/penna-render`: `syntect`, Mermaid/LaTeX-to-SVG-to-`tiny-skia` rasterization, image decoding, worker pool, `128MB` LRU cache. **Forbids** GUI frameworks and returning UI widget types (return pure RGBA buffers or style spans only).
-   - `crates/penna-fs`: atomic writes (`tempfile`), `notify` external-change watcher + `last_self_write_hash` filter, `./assets/` media storage, `config.toml`. **Forbids** Markdown parsing (`pulldown-cmark`, `comrak`), sibling crates, and GUI frameworks.
-   - `crates/penna-app`: GUI shell (`GPUI` primary per `ADR-01`, `Iced` fallback if Windows Korean IME spike blocks). No parsing or editing business logic directly in the UI shell.
+   - `crates/penna-core`: `DocumentIr`, `pulldown-cmark`, Alerts/Carousel/Frontmatter/TOC, byte-span surgical edits. **Forbids** file I/O (`std::fs`, `notify`, `tempfile`), OS dialogs (`rfd`), OS locale (`sys-locale`), sibling crates, and any GUI crate.
+   - `crates/penna-editor`: `ropey` buffer, selections, Undo/Redo transactions, smart continuation, slash-command text insertion, line/offset mapping. **Forbids** GUI event loops/frameworks, `rfd`, `sys-locale`, `penna-render`, `penna-fs`, `penna-app`.
+   - `crates/penna-render`: `syntect`, Mermaid/LaTeX-to-SVG-to-`tiny-skia` rasterization, image decoding, pure-Rust HTML5/PDF export, worker pool, `128MB` LRU cache. **Forbids** GUI frameworks, `rfd`, `sys-locale`, and returning UI widget types (return pure RGBA buffers or style spans only).
+   - `crates/penna-fs`: atomic writes (`tempfile`), `notify` external-change watcher + `last_self_write_hash` filter, `./assets/` media storage, `config.toml`, Portable mode (`penna.portable` marker beside `penna.exe` -> `<exe_dir>/config.toml` & `<exe_dir>/fonts/` vs `%APPDATA%\Penna\`), and `LanguageSetting`. **Forbids** Markdown parsing (`pulldown-cmark`, `comrak`), `rfd`, `sys-locale`, sibling crates, and GUI frameworks.
+   - `crates/penna-app`: GUI shell built on `iced 0.14.0` (`wgpu` + `tiny-skia` + `cosmic-text`, adopted per `ADR-01` fallback), owning native OS dialogs (`rfd`), OS locale detection (`sys-locale`), i18n (`en`, `ko`, `ja`, `zh-CN`), and bundled fonts. No parsing or editing business logic directly in the UI shell.
    - All 4 domain crates must keep `#![forbid(unsafe_code)]`.
 3. **Zero Panics in Production Code:** `unwrap_used`, `expect_used`, `panic`, `dbg_macro`, and `unimplemented` are denied by `[workspace.lints.clippy]`. Invalid Markdown, malformed LaTeX, or unsupported Mermaid diagrams must **never** crash the app—degrade gracefully to the original source block with an error/warning badge.
 4. **Surgical Byte-Span Edits (`source_span: Range<usize>`):** Every IR node preserves its exact UTF-8 byte span. Reader Mode checkbox toggles must replace only the 3-byte `[ ]` / `[x]` slice without re-serializing whitespace, indentation, or `CRLF`/`LF` line endings.
@@ -46,9 +46,14 @@ All architectural and dependency choices must respect these Release-build target
 - Preview update debounce: `<= 80 ms`
 - Mermaid / LaTeX LRU cache hit: `< 2 ms`
 
-## 4. Windows, Korean (CJK) IME, and Shell Rules (`PRD-03`)
+## 4. Windows, Korean (CJK) IME, Fonts, i18n, and Shell Rules (`PRD-03`)
 
-- **DirectWrite Font Fallbacks:** Sans: `Inter` -> `Pretendard` -> `Malgun Gothic` -> `Segoe UI`; Mono: `JetBrains Mono` -> `D2Coding` -> `Cascadia Mono` -> `Consolas`.
+- **Bundled Fonts & Custom Drop-in Fonts:** Prose presets: `Pretendard` (default), `Wanted Sans`, `SUIT`, `Gowun Batang`, `System` (`Malgun Gothic` -> `Segoe UI`); Mono presets: `JetBrains Mono` (default), `D2Coding`, `System` (`Cascadia Mono` -> `Consolas`). Drop-in `.ttf`/`.otf` fonts load from `%APPDATA%\Penna\fonts\` (installed) or `<exe_dir>\fonts\` (portable when `penna.portable` is present).
+- **Repository Language & App i18n Policy (`v1.1.0+`):**
+  - Code, comments, skills (`.agents/skills/`), community/ops docs (`CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, `.github/*`), and internal specs (`docs/prd/*`, `docs/tech/*`, `docs/design/*`) are **English-only** (single source of truth).
+  - User entry points (`README.md` + `docs/i18n/README.{ko,ja,zh-CN}.md`), Windows installer (`packaging/windows/penna.iss`), and app UI (`crates/penna-app/src/i18n.rs`) support **`en`, `ko`, `ja`, `zh-CN`** (OS locale auto-detected via `sys-locale`, falling back to `en`). Never hardcode user-visible UI strings in `penna-app` — add every string to `UiStrings` (`EN`, `KO`, `JA`, `ZH_CN`).
+  - Keep `tests/fixtures/kitchen-sink.md` bilingual (Korean + English) for CJK/IME regression coverage.
+- **Windows Packaging Hygiene:** `packaging/windows/penna.iss` targets **Inno Setup 7.1+** (`JRSoftware.InnoSetup.7`) and **must retain a UTF-8 BOM (`EF BB BF`)** so CJK `[CustomMessages]` decode correctly.
 - **Korean IME Preedit Guard:** Track `is_composing` during Hangul 2-beolsik composition (`ㄱ -> 가 -> 각`). Draw preedit underline and caret at exact glyph width, suppress slash-command (`/`) popovers while composing, and avoid flickering previews on intermediate jamo.
 - **Windows PowerShell 5.1 Hygiene:** Commands run in Windows PowerShell 5.1 (never use `&&` or `||`; use `;` and check `$LASTEXITCODE`).
 
@@ -58,4 +63,7 @@ After any Rust, config, or fixture change, run the full workspace verification g
 ```powershell
 cargo verify
 ```
-Use `cargo check-env` to diagnose Rust toolchain, Git, or Windows SDK issues. In Windows shells without MSVC `vcvars64` preloaded (such as non-Developer terminals), run `.\scripts\cargo-msvc.cmd verify` and `.\scripts\cargo-msvc.cmd check-env`. Do not commit changes (`git commit`) without explicit user request and configured git identity.
+Use `cargo check-env` to diagnose Rust toolchain, Git, or Windows SDK issues. In Windows shells without MSVC `vcvars64` preloaded (such as non-Developer terminals), run `.\scripts\cargo-msvc.cmd verify` and `.\scripts\cargo-msvc.cmd check-env`.
+- After visual, layout, or render changes in `penna-app` or `penna-render`, run `.\scripts\cargo-msvc.cmd ui-capture` (or `$env:ICED_TEST_BACKEND = "tiny-skia"; .\scripts\cargo-msvc.cmd ui-capture`) and inspect the updated PNGs.
+- Before tagging releases, run `.\scripts\cargo-msvc.cmd release-check` and `.\scripts\cargo-msvc.cmd dist`.
+- Do not commit changes (`git commit`) without explicit user request and configured git identity.

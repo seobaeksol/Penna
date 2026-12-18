@@ -36,23 +36,29 @@ Use this checklist when implementing modules across the 5 workspace crates to pr
 - Enforce the `128 MB` total RGBA memory ceiling via LRU eviction.
 - Downsample large local images (`PNG`, `JPEG`, `WEBP`, `GIF`) to `max_width_px * scale_factor` on worker threads; load full resolution only on lightbox open.
 - Never panic on invalid Mermaid, LaTeX, or corrupt images: return structured fallback metadata so `penna-app` renders the raw source + warning badge.
+- Support pure-Rust standalone HTML5 and multi-page A4 PDF export.
 
-## 4. `penna-fs` (Atomic Save & External File Watching)
+## 4. `penna-fs` (Atomic Save, External File Watching & Portable Config)
 
 - **Atomic Write:** Write to a `tempfile::NamedTempFile` in the target file's directory, flush/sync, compute `blake3` hash, record `last_self_write_hash`, and `persist()` over the target path.
 - **File Watcher (`notify` + `200ms` debounce):** Hash disk contents with `blake3`; ignore events matching `last_self_write_hash`. Otherwise:
   - Clean buffer -> reload preserving scroll ratio/anchor.
   - Dirty buffer -> trigger sticky conflict banner without overwriting user edits.
+- **Portable Mode & Language Config:** When `penna.portable` exists next to `penna.exe`, resolve `config.toml` and custom `fonts/` under `<exe_dir>` instead of `%APPDATA%\Penna\`. Persist `LanguageSetting` (`System` / `En` / `Ko` / `Ja` / `ZhCn`).
 
-## 5. `penna-app` (`PRD-03` Design Tokens)
+## 5. `penna-app` (`PRD-03` & `DESIGN-01` Design Tokens, Fonts & i18n)
 
-Use exact tokens from `docs/prd/03-ux-and-design-spec.md`:
-- `bg.canvas`: Light `#FFFFFF` / Dark `#111317`
-- `bg.surface`: Light `#F6F8FA` / Dark `#181B21`
-- `bg.elevated`: Light `#FFFFFF` / Dark `#1F242C`
-- `bg.code`: Light `#F3F5F8` / Dark `#1A1E26`
-- `border.subtle`: Light `#E5E7EB` / Dark `#2A303C`
+Use exact tokens from `docs/prd/03-ux-and-design-spec.md`, `docs/design/antigravity-visual-benchmark.md`, and `crates/penna-app/src/theme.rs`:
+- `bg.canvas`: Light `#FFFFFF` / Dark `#0B0D10`
+- `bg.surface`: Light `#F6F8FA` / Dark `#14161A`
+- `bg.elevated`: Light `#FFFFFF` / Dark `#1C2026`
+- `bg.code`: Light `#F3F5F8` / Dark `#111318`
+- `bg.code_pill`: Light `#EEF1F5` / Dark `#181C24` (`fg.code_pill`: Light `#24292F` / Dark `#93B4E8`)
+- `border.subtle`: Light `#E5E7EB` / Dark `#20242C`
 - `text.primary`: Light `#1F2328` / Dark `#E6EDF3`
 - `text.secondary`: Light `#57606A` / Dark `#9CA3AF`
+- `text.muted`: Light `#8B949E` / Dark `#6B7280`
 - `accent.primary`: Light `#2563EB` / Dark `#60A5FA`
-- Readable prose width: `780px` default (`Narrow 640px`, `Wide 960px`, `Full`), body `16px`, line-height `1.7`, `4px` spacing grid.
+- **Borderless `DESIGN-01` Surfaces:** Dark Alerts use `Color::TRANSPARENT` tint with a `3.5px` left accent bar (no outer card frame); YAML Frontmatter, Display Math, and Carousel blocks avoid heavy boxed frames.
+- **Typography & Width Presets:** Readable prose widths: `Narrow 640px`, `Medium 780px` (default), `Wide 960px`, `Full`; body `16px`, line-height `1.7`, `4px` spacing grid. Bundled font defaults: `Pretendard` (prose) and `JetBrains Mono` (mono).
+- **UI Localization (`i18n`):** Never hardcode user-visible strings in `penna-app` — add every label to `UiStrings` (`EN`, `KO`, `JA`, `ZH_CN`) in `crates/penna-app/src/i18n.rs`.

@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! Workspace task runner (`cargo verify`, `cargo check-env`) for Penna.
+//! Workspace task runner (`cargo verify`, `cargo check-env`, `cargo release-check`, `cargo dist`) for Penna.
 
 use std::env;
 use std::fs;
@@ -40,6 +40,7 @@ const DOMAIN_BOUNDARIES: &[BoundaryRule] = &[
             "notify",
             "tempfile",
             "rfd",
+            "sys-locale",
         ],
     },
     BoundaryRule {
@@ -55,6 +56,8 @@ const DOMAIN_BOUNDARIES: &[BoundaryRule] = &[
             "penna-render",
             "penna-fs",
             "penna-app",
+            "rfd",
+            "sys-locale",
         ],
     },
     BoundaryRule {
@@ -69,6 +72,8 @@ const DOMAIN_BOUNDARIES: &[BoundaryRule] = &[
             "winit",
             "penna-editor",
             "penna-app",
+            "rfd",
+            "sys-locale",
         ],
     },
     BoundaryRule {
@@ -87,6 +92,8 @@ const DOMAIN_BOUNDARIES: &[BoundaryRule] = &[
             "penna-app",
             "pulldown-cmark",
             "comrak",
+            "rfd",
+            "sys-locale",
         ],
     },
 ];
@@ -127,6 +134,7 @@ fn run() -> Result<(), String> {
         }
         "ui-capture" => run_ui_capture(&root, &cargo, &args[1..]),
         "dist" => run_dist(&root, &cargo),
+        "release-check" => run_release_check(&root),
         "--help" | "-h" | "help" => {
             print_usage();
             Ok(())
@@ -147,6 +155,9 @@ fn print_usage() {
     );
     println!(
         "  ui-capture [--out <dir>] [<fixture.md>]  Capture headless UI screenshots via iced_test"
+    );
+    println!(
+        "  release-check       Verify Inno Setup BOM and v{PKG_VERSION} parity across CHANGELOG/READMEs"
     );
     println!(
         "  dist                Build release binary, verify KPIs, and stage v{PKG_VERSION} bundle"
@@ -357,6 +368,7 @@ fn run_ui_capture(root: &Path, cargo: &str, extra_args: &[String]) -> Result<(),
 
 fn run_dist(root: &Path, cargo: &str) -> Result<(), String> {
     const MAX_RELEASE_BYTES: u64 = 25 * 1024 * 1024;
+    run_release_check(root)?;
     run_cargo_step(
         root,
         cargo,
@@ -534,6 +546,113 @@ fn write_sha256_sums(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn run_release_check(root: &Path) -> Result<(), String> {
+    println!("==> Check release metadata & packaging hygiene (v{PKG_VERSION})");
+    let mut failures = Vec::new();
+
+    let iss_rel = "packaging/windows/penna.iss";
+    let iss_path = root.join(iss_rel);
+    match fs::read(&iss_path) {
+        Ok(bytes) => {
+            if has_utf8_bom(&bytes) {
+                println!("  [OK]   {iss_rel}: UTF-8 BOM (EF BB BF) present");
+            } else {
+                failures.push(format!(
+                    "{iss_rel} is missing required UTF-8 BOM (EF BB BF) for CJK [CustomMessages]"
+                ));
+            }
+            let text = String::from_utf8_lossy(&bytes);
+            if iss_has_version_define(&text, PKG_VERSION) {
+                println!("  [OK]   {iss_rel}: #define MyAppVersion \"{PKG_VERSION}\"");
+            } else {
+                failures.push(format!(
+                    "{iss_rel} does not contain #define MyAppVersion \"{PKG_VERSION}\""
+                ));
+            }
+        }
+        Err(err) => failures.push(format!("failed to read {iss_rel}: {err}")),
+    }
+
+    let changelog_rel = "CHANGELOG.md";
+    match fs::read_to_string(root.join(changelog_rel)) {
+        Ok(text) => {
+            if changelog_has_version_heading(&text, PKG_VERSION) {
+                println!("  [OK]   {changelog_rel}: contains ## [{PKG_VERSION}]");
+            } else {
+                failures.push(format!(
+                    "{changelog_rel} is missing heading starting with ## [{PKG_VERSION}]"
+                ));
+            }
+        }
+        Err(err) => failures.push(format!("failed to read {changelog_rel}: {err}")),
+    }
+
+    for readme_rel in [
+        "README.md",
+        "docs/i18n/README.ko.md",
+        "docs/i18n/README.ja.md",
+        "docs/i18n/README.zh-CN.md",
+    ] {
+        match fs::read_to_string(root.join(readme_rel)) {
+            Ok(text) => {
+                if readme_has_release_artifacts(&text, PKG_VERSION) {
+                    println!(
+                        "  [OK]   {readme_rel}: references Penna-{PKG_VERSION}-Setup-x64.exe & Portable-x64.zip"
+                    );
+                } else {
+                    failures.push(format!(
+                        "{readme_rel} is missing Penna-{PKG_VERSION}-Setup-x64.exe or Penna-{PKG_VERSION}-Portable-x64.zip"
+                    ));
+                }
+            }
+            Err(err) => failures.push(format!("failed to read {readme_rel}: {err}")),
+        }
+    }
+
+    if failures.is_empty() {
+        println!("  [OK]   Release metadata & BOM hygiene verified for v{PKG_VERSION}.");
+        Ok(())
+    } else {
+        for failure in &failures {
+            eprintln!("  [FAIL] {failure}");
+        }
+        Err("release pre-flight check failed".to_string())
+    }
+}
+
+fn has_utf8_bom(bytes: &[u8]) -> bool {
+    bytes.starts_with(&[0xEF, 0xBB, 0xBF])
+}
+
+fn iss_has_version_define(content: &str, version: &str) -> bool {
+    let expected = format!("#define MyAppVersion \"{version}\"");
+    content
+        .trim_start_matches('\u{feff}')
+        .lines()
+        .any(|line| line.trim() == expected)
+}
+
+fn changelog_has_version_heading(content: &str, version: &str) -> bool {
+    let expected_prefix = format!("## [{version}]");
+    content
+        .trim_start_matches('\u{feff}')
+        .lines()
+        .any(|line| line.trim_start().starts_with(&expected_prefix))
+}
+
+fn readme_has_release_artifacts(content: &str, version: &str) -> bool {
+    let installer = format!("Penna-{version}-Setup-x64.exe");
+    let portable = format!("Penna-{version}-Portable-x64.zip");
+    content.contains(&installer) && content.contains(&portable)
+}
+
+#[cfg(windows)]
+enum InnoCompiler {
+    Found(PathBuf),
+    OnlyV6Detected(PathBuf),
+    Missing,
+}
+
 #[cfg(windows)]
 fn build_windows_installer(root: &Path) -> Result<(), String> {
     let iss_path = root.join("packaging").join("windows").join("penna.iss");
@@ -541,12 +660,28 @@ fn build_windows_installer(root: &Path) -> Result<(), String> {
         return Ok(());
     }
 
-    let Some(iscc) = find_inno_compiler() else {
-        println!(
-            "  [INFO] Inno Setup (ISCC.exe) not found; skipping installer build ({})",
-            iss_path.display()
-        );
-        return Ok(());
+    let iscc = match find_inno_compiler() {
+        InnoCompiler::Found(path) => path,
+        InnoCompiler::OnlyV6Detected(v6_path) => {
+            return Err(format!(
+                "detected Inno Setup 6 at {}, but {} requires Inno Setup 7.1+ (install via `winget install --id JRSoftware.InnoSetup.7`)",
+                v6_path.display(),
+                iss_path.display()
+            ));
+        }
+        InnoCompiler::Missing => {
+            if env::var_os("GITHUB_ACTIONS").is_some() {
+                return Err(format!(
+                    "Inno Setup 7 (ISCC.exe) not found in CI environment ({})",
+                    iss_path.display()
+                ));
+            }
+            println!(
+                "  [INFO] Inno Setup 7 (ISCC.exe) not found; skipping installer build ({})",
+                iss_path.display()
+            );
+            return Ok(());
+        }
     };
 
     println!("==> Build Windows installer ({})", iscc.display());
@@ -578,11 +713,11 @@ fn build_windows_installer(root: &Path) -> Result<(), String> {
 }
 
 #[cfg(windows)]
-fn find_inno_compiler() -> Option<PathBuf> {
+fn find_inno_compiler() -> InnoCompiler {
     if let Some(env_path) = env::var_os("ISCC_PATH") {
         let path = PathBuf::from(env_path);
         if path.is_file() {
-            return Some(path);
+            return InnoCompiler::Found(path);
         }
     }
     for candidate in [
@@ -591,7 +726,7 @@ fn find_inno_compiler() -> Option<PathBuf> {
     ] {
         let path = PathBuf::from(candidate);
         if path.is_file() {
-            return Some(path);
+            return InnoCompiler::Found(path);
         }
     }
     if let Some(local_app_data) = env::var_os("LOCALAPPDATA") {
@@ -600,20 +735,27 @@ fn find_inno_compiler() -> Option<PathBuf> {
             .join("Inno Setup 7")
             .join("ISCC.exe");
         if user_iscc7.is_file() {
-            return Some(user_iscc7);
+            return InnoCompiler::Found(user_iscc7);
+        }
+    }
+    if let Ok(out) = Command::new("ISCC.exe").arg("-?").output() {
+        let text = format!(
+            "{}\n{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        if out.status.success() && text.contains("Inno Setup 7") {
+            return InnoCompiler::Found(PathBuf::from("ISCC.exe"));
+        }
+        if text.contains("Inno Setup 6") {
+            return InnoCompiler::OnlyV6Detected(PathBuf::from("ISCC.exe"));
         }
     }
     let iscc6 = PathBuf::from(r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe");
     if iscc6.is_file() {
-        return Some(iscc6);
+        return InnoCompiler::OnlyV6Detected(iscc6);
     }
-    let on_path = Command::new("ISCC.exe")
-        .arg("-?")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .is_ok_and(|status| status.success());
-    on_path.then(|| PathBuf::from("ISCC.exe"))
+    InnoCompiler::Missing
 }
 
 #[cfg(not(windows))]
@@ -913,7 +1055,10 @@ fn sha256_compress(state: &mut [u32; 8], chunk: &[u8; 64]) {
 
 #[cfg(test)]
 mod tests {
-    use super::{extract_tree_crate_name, find_forbidden_deps, sha256_hex};
+    use super::{
+        changelog_has_version_heading, extract_tree_crate_name, find_forbidden_deps, has_utf8_bom,
+        iss_has_version_define, readme_has_release_artifacts, sha256_hex,
+    };
 
     #[test]
     fn tree_parser_skips_headers_and_detects_forbidden_deps() {
@@ -939,5 +1084,27 @@ tempfile v3.15.0
             sha256_hex(b"abc"),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
+    }
+
+    #[test]
+    fn release_check_helpers_validate_bom_and_versions() {
+        assert!(has_utf8_bom(&[0xEF, 0xBB, 0xBF, b';']));
+        assert!(!has_utf8_bom(b"; Penna"));
+
+        let iss =
+            "\u{feff}; comment\n#ifndef MyAppVersion\n  #define MyAppVersion \"1.1.0\"\n#endif\n";
+        assert!(iss_has_version_define(iss, "1.1.0"));
+        assert!(!iss_has_version_define(iss, "1.2.0"));
+
+        let changelog = "# Changelog\n\n## [Unreleased]\n\n## [1.1.0] - 2026-12-18\n";
+        assert!(changelog_has_version_heading(changelog, "1.1.0"));
+        assert!(!changelog_has_version_heading(changelog, "1.0.1"));
+
+        let readme = "Get `Penna-1.1.0-Setup-x64.exe` or `Penna-1.1.0-Portable-x64.zip`.";
+        assert!(readme_has_release_artifacts(readme, "1.1.0"));
+        assert!(!readme_has_release_artifacts(
+            "Get `Penna-1.1.0-Setup-x64.exe`.",
+            "1.1.0"
+        ));
     }
 }

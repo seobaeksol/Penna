@@ -8,6 +8,7 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
   verify:
@@ -23,18 +24,18 @@ jobs:
           components: rustfmt, clippy
 
       - name: Cache Cargo registry & build artifacts
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/bin/
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-
+        uses: Swatinem/rust-cache@v2
 
       - name: Run full workspace verification gate
         shell: pwsh
         run: cargo verify
+
+      - name: Run release metadata & packaging hygiene check
+        shell: pwsh
+        run: cargo release-check
+
+      - name: Run headless UI snapshot smoke test (tiny-skia)
+        shell: pwsh
+        env:
+          ICED_TEST_BACKEND: tiny-skia
+        run: cargo ui-capture

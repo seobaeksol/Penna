@@ -23,23 +23,23 @@ pub(crate) struct AlertStyle {
 pub(crate) struct PennaTheme {
     /// Active theme variant.
     pub mode: ThemeMode,
-    /// Main document/preview background (`#FFFFFF` / `#111317`).
+    /// Main document/preview background (`#FFFFFF` / `#0B0D10`).
     pub bg_canvas: Color,
-    /// Sidebar, tabbar, toolbar background (`#F6F8FA` / `#181B21`).
+    /// Sidebar, tabbar, toolbar background (`#F6F8FA` / `#14161A`).
     pub bg_surface: Color,
-    /// Popovers, menus, active segment pill (`#FFFFFF` / `#1F242C`).
+    /// Popovers, menus, active segment pill (`#FFFFFF` / `#1C2026`).
     pub bg_elevated: Color,
-    /// Code block background (`#F3F5F8` / `#161A22`).
+    /// Code block background (`#F3F5F8` / `#111318`).
     pub bg_code: Color,
-    /// Inline code pill fill (`#EEF1F5` / `#232834`).
+    /// Inline code pill fill (`#EEF1F5` / `#181C24`).
     pub bg_code_pill: Color,
-    /// Inline code pill text (`#24292F` / `#D0D7DE`).
+    /// Inline code pill text (`#24292F` / `#93B4E8`).
     pub fg_code_pill: Color,
-    /// Subtle hover background (`#EAECEF` / `#242934`).
+    /// Subtle hover background (`#EAECEF` / `#1E222B`).
     pub bg_hover: Color,
-    /// Table alternating row stripe (`#FAFBFC` / `#151820`).
+    /// Table alternating row stripe (`#FAFBFC` / `#0B0D10`).
     pub bg_table_stripe: Color,
-    /// Subtle dividers, table borders, card edges (`#E5E7EB` / `#2A303C`).
+    /// Subtle dividers, table borders, card edges (`#E5E7EB` / `#20242C`).
     pub border_subtle: Color,
     /// Active input focus border (`#2563EB` / `#3B82F6`).
     #[expect(dead_code)]
