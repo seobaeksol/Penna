@@ -2,7 +2,7 @@
   <img src="assets/icons/penna.svg" alt="Penna Icon" width="88" height="88" />
   <h1>Penna</h1>
   <p><strong>100% Pure-Rust Native Markdown Viewer &amp; Editor for Windows (Zero WebView · Zero Electron)</strong></p>
-  <p>깃털처럼 가볍고 우아한 순수 Rust 네이티브 마크다운 뷰어 &amp; 에디터</p>
+  <p>A featherweight, responsive native Markdown workspace built without Chromium or Node.js.</p>
 
   <p>
     <a href="https://github.com/seobaeksol/Penna/releases/latest"><img src="https://img.shields.io/github/v/release/seobaeksol/Penna?label=release&color=2563eb" alt="Latest Release" /></a>
@@ -10,6 +10,13 @@
     <a href="LICENSE-MIT"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg" alt="License" /></a>
     <img src="https://img.shields.io/badge/rust-1.98%2B-orange.svg" alt="Rust 1.98+" />
     <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6.svg" alt="Windows x64" />
+  </p>
+
+  <p>
+    <strong>English</strong> ·
+    <a href="docs/i18n/README.ko.md">한국어</a> ·
+    <a href="docs/i18n/README.ja.md">日本語</a> ·
+    <a href="docs/i18n/README.zh-CN.md">简体中文</a>
   </p>
 </div>
 
@@ -19,46 +26,48 @@
 
 ---
 
-**Penna** (라틴어 *깃털 · 깃펜*)는 Electron·WebView·Node.js 런타임 없이 **단일 네이티브 바이너리(`~20 MiB`)**로 동작하는 고성능 마크다운 뷰어이자 에디터입니다.  
-기술 문서, PRD, 노트를 읽고 쓰며, 외부 AI 코딩 에이전트가 수정한 마크다운 파일의 변경 사항도 충돌 없이 실시간으로 반영합니다.
+**Penna** (Latin for *feather / quill*) is a high-performance Markdown viewer and editor compiled to a **single native binary (`~20 MiB`)** with zero Electron, zero WebView, and zero Node.js runtime dependencies.  
+Read and author PRDs, technical specifications, and notes while automatically reflecting real-time edits from external AI coding agents without write conflicts.
 
 ---
 
-## 다운로드 및 설치 (Windows x64)
+## Download & Installation (Windows x64)
 
-[GitHub Releases](https://github.com/seobaeksol/Penna/releases/latest)에서 용도에 맞는 배포 방식을 선택해 다운로드하세요.
+Choose your preferred distribution package from [GitHub Releases](https://github.com/seobaeksol/Penna/releases/latest):
 
-| 배포 방식 | 파일명 | 특징 및 권장 대상 |
+| Package | Filename | Best For |
 | :--- | :--- | :--- |
-| **Windows 인스톨러** *(권장)* | `Penna-1.0.0-Setup-x64.exe` | Inno Setup 7 기반 한국어/영어 설치 마법사, `.md`/`.markdown` 파일 연결, 시작 메뉴 바로 가기, `PATH` CLI 등록, 자동 제거 지원 (`%APPDATA%\Penna\config.toml` 사용) |
-| **포터블 무설치 (Portable ZIP)** | `Penna-1.0.0-Portable-x64.zip` | 압축 해제 후 즉시 `penna.exe` 실행. 동봉된 `penna.portable` 마커 덕분에 설정(`config.toml`)과 사용자 폰트(`fonts\`)가 모두 USB/폴더 내부에 자체 저장됨 |
+| **Windows Installer** *(Recommended)* | `Penna-1.1.0-Setup-x64.exe` | Inno Setup 7 wizard (English / Korean / Japanese / Simplified Chinese), `.md` / `.markdown` file associations, Start Menu shortcut, optional `PATH` registration, clean uninstall (`%APPDATA%\Penna\config.toml`) |
+| **Portable ZIP** *(No Install)* | `Penna-1.1.0-Portable-x64.zip` | Extract and launch `penna.exe` anywhere. Includes a `penna.portable` marker so `config.toml` and custom `fonts\` remain self-contained inside the folder |
 
-### 체크섬 검증 (`SHA256SUMS.txt`)
+### Checksum Verification (`SHA256SUMS.txt`)
 
 ```powershell
-Get-FileHash .\Penna-1.0.0-Setup-x64.exe -Algorithm SHA256
-Get-FileHash .\Penna-1.0.0-Portable-x64.zip -Algorithm SHA256
+Get-FileHash .\Penna-1.1.0-Setup-x64.exe -Algorithm SHA256
+Get-FileHash .\Penna-1.1.0-Portable-x64.zip -Algorithm SHA256
 ```
 
 ---
 
-## 주요 기능
+## Key Features
 
-- **100% Pure Rust & GPU 가속 UI:** `iced 0.14.0` (`wgpu` / `tiny-skia`) 기반의 네이티브 렌더링과 `< 21 MiB` 단일 바이너리.
-- **리치 마크다운 완벽 지원:**
-  - 표준 **GFM**(표 정렬, 작업 목록 체크박스, 각주, 취소선) + **YAML Frontmatter**
+- **100% Pure Rust & GPU-Accelerated UI:** Built on `iced 0.14.0` (`wgpu` / `tiny-skia`) in a `< 25 MiB` standalone Windows binary (`< 150 ms` cold start target).
+- **Rich Markdown Rendering:**
+  - **GFM** (aligned tables, nested task lists, footnotes, strikethrough) + **YAML Frontmatter**
   - **GitHub Alerts** (`NOTE`, `TIP`, `IMPORTANT`, `WARNING`, `CAUTION`)
-  - **LaTeX 수식** (`latex-rust` → `resvg`/`tiny-skia`) & 통화 기호(`$100`) 오탐 방지
-  - **Mermaid 다이어그램** (`mermaid-rs-renderer`: Flowchart, Sequence, State, Class, ER, XY Chart, Pie)
-  - **Antigravity Carousel** (`carousel` 슬라이드 블록) & **`syntect` 구문 강조** & **로컬 이미지 Lightbox**
-- **3가지 읽기 / 편집 모드 + 한글 2벌식 IME:**
-  - **Reader Mode:** 체크박스 클릭 시 공백·들여쓰기·`CRLF/LF`를 훼손하지 않고 3바이트(`[ ]` ↔ `[x]`)만 외과적 치환.
-  - **Split Mode:** `ropey` 기반 초고속 에디터 + 슬래시 스니펫 툴바 + 실시간 프리뷰.
-  - **Live Hybrid Mode:** 블록을 클릭해 인라인 편집하며 마크다운 표 행/열 추가·정렬 도우미 제공.
-- **모던 워크스페이스 UX:**
-  - VS Code / Zed 스타일 **Compact 타이틀바** 기본 적용 (설정에서 **Native OS 타이틀바** 전환 가능)
-  - **외부 변경 감시 (`notify` + `blake3`):** 자체 저장 에코를 필터링하고 외부 변경 시 자동 리로드 또는 충돌 해결 배너 표시
-  - **원클릭 내보내기:** 독립 실행형 **HTML5** 및 다중 페이지 **A4 PDF** 내보내기
+  - **LaTeX Math** (`latex-rust` -> SVG -> `tiny-skia`) with currency (`$100`) false-positive guards
+  - **Mermaid Diagrams** (`mermaid-rs-renderer`: Flowchart, Sequence, State, Class, ER, XY Chart, Pie) with safe fallback badges on invalid syntax
+  - **Antigravity Carousel** (`carousel` slide blocks), **`syntect` syntax highlighting**, and **local image Lightbox**
+- **Three Modes + CJK Typography & Korean IME:**
+  - **Reader Mode:** Surgical 3-byte task checkbox toggle (`[ ]` <-> `[x]`) preserving exact indentation, whitespace, and `CRLF`/`LF` line endings.
+  - **Split Mode:** `ropey`-backed editor with slash-command snippets and live preview.
+  - **Live Hybrid Mode:** Click-to-edit inline blocks with Markdown table row/column/format helpers.
+- **Automatic OS Locale UI (`en` / `ko` / `ja` / `zh-CN`):**
+  - Automatically follows your OS language (falling back to English if unsupported) or lets you switch anytime in `Settings -> Appearance`.
+- **Modern Workspace UX:**
+  - VS Code / Zed style **Compact borderless titlebar** by default (switchable to **Native OS** in Settings)
+  - **External change watcher (`notify` + `blake3`):** Ignores self-writes and surfaces non-destructive reload or conflict banners
+  - **One-Click Export:** Standalone **HTML5** and multi-page **A4 PDF** export
 
 <p align="center">
   <img src="docs/images/penna-rich-markdown-dark.png" alt="Rich Markdown Alerts Rendering" width="48%" />
@@ -67,76 +76,76 @@ Get-FileHash .\Penna-1.0.0-Portable-x64.zip -Algorithm SHA256
 
 ---
 
-## 주요 단축키
+## Keyboard Shortcuts
 
-| 단축키 | 동작 |
+| Shortcut | Action |
 | :--- | :--- |
-| `Ctrl+O` / `Ctrl+Shift+O` | 파일 열기 / 워크스페이스 폴더 열기 |
-| `Ctrl+P` | Quick Open (워크스페이스 내 퍼지 파일 검색) |
-| `Ctrl+N` / `Ctrl+Shift+T` | 새 탭 / 최근 닫은 탭 다시 열기 |
-| `Ctrl+E` | Reader / Split 모드 전환 |
-| `Ctrl+S` / `Ctrl+Shift+S` | 저장 / 다른 이름으로 저장 |
-| `Ctrl+F` / `Ctrl+H` | 문서 내 찾기 / 바꾸기 |
-| `Ctrl+B` / `Ctrl+Shift+L` | 좌측 파일 트리 / 우측 목차(TOC) 토글 |
-| `Ctrl+,` | 설정창 (`Settings`) 열기 |
+| `Ctrl+O` / `Ctrl+Shift+O` | Open File / Open Workspace Folder |
+| `Ctrl+P` | Quick Open (fuzzy workspace file search) |
+| `Ctrl+N` / `Ctrl+Shift+T` | New Tab / Reopen Closed Tab |
+| `Ctrl+E` | Toggle Reader / Split Mode |
+| `Ctrl+S` / `Ctrl+Shift+S` | Save / Save As |
+| `Ctrl+F` / `Ctrl+H` | Find / Replace |
+| `Ctrl+B` / `Ctrl+Shift+L` | Toggle Files Sidebar / Outline TOC |
+| `Ctrl+,` | Open Settings |
 
 ---
 
-## 번들 폰트 (SIL OFL 1.1) 및 사용자 폰트
+## Bundled Fonts (SIL OFL 1.1) & Custom Fonts
 
-- **본문 기본:** `Pretendard` (옵션: `Wanted Sans`, `SUIT`, `Gowun Batang`, `System`)
-- **코드 기본:** `JetBrains Mono` (옵션: `D2Coding`, `System`)
-- **사용자 지정 폰트:** 설치 버전은 `%APPDATA%\Penna\fonts\`, 포터블 버전은 실행 폴더 내 `fonts\`에 `.ttf`/`.otf` 파일을 넣고 `Settings → Typography`에서 지정할 수 있습니다.
+- **Default Prose:** `Pretendard` (presets: `Wanted Sans`, `SUIT`, `Gowun Batang`, `System`)
+- **Default Monospace:** `JetBrains Mono` (presets: `D2Coding`, `System`)
+- **Custom Fonts:** Place `.ttf`/`.otf` files inside `%APPDATA%\Penna\fonts\` (Installed) or `fonts\` beside `penna.exe` (Portable) and set the family name under `Settings -> Typography`.
 
 ---
 
-## 아키텍처 & 소스 빌드
+## Architecture & Building from Source
 
-Penna는 엄격한 **5-크레이트 단방향 경계**(`TECH-02`)와 `#![forbid(unsafe_code)]`(도메인 크레이트 전체)를 유지합니다.
+Penna enforces a strict **5-crate unidirectional architecture** (`TECH-02`) with `#![forbid(unsafe_code)]` across all domain crates:
 
-| 크레이트 | 책임 |
+| Crate | Responsibility |
 | :--- | :--- |
-| `penna-core` | `DocumentIr`, `pulldown-cmark` 파서, Alerts/Carousel/Frontmatter/TOC, 바이트 스팬 외과적 편집 |
-| `penna-editor` | `ropey` 텍스트 버퍼, Undo/Redo, 표 도우미, 슬래시 명령, 검색/바꾸기 |
-| `penna-render` | `syntect`, 순수 Rust Mermaid/LaTeX → SVG → `tiny-skia` 래스터화, `128MB` LRU 캐시, HTML/PDF 내보내기 |
-| `penna-fs` | 원자적 저장(`tempfile`), `notify` + `blake3` 외부 변경 감시, Portable/AppData `config.toml`, 워크스페이스 스캔 |
-| `penna-app` | `iced 0.14.0` GPU 셸, Compact 타이틀바, 멀티 탭, `rfd` 네이티브 다이얼로그, 설정 모달 |
+| `penna-core` | `DocumentIr`, `pulldown-cmark` parser, Alerts/Carousel/Frontmatter/TOC, byte-span surgical edits |
+| `penna-editor` | `ropey` text buffer, Undo/Redo, table helpers, slash commands, search & replace |
+| `penna-render` | `syntect`, pure-Rust Mermaid/LaTeX -> SVG -> `tiny-skia` rasterization, `128 MB` LRU cache, HTML/PDF export |
+| `penna-fs` | Atomic writes (`tempfile`), `notify` + `blake3` watcher, Portable/AppData `config.toml`, workspace scanning |
+| `penna-app` | `iced 0.14.0` GPU UI shell, Compact titlebar, multi-tab workspace, `rfd` native dialogs, runtime i18n |
 
-### 빌드 및 검증 (Windows PowerShell)
+### Build & Verification Commands (Windows PowerShell)
 
 ```powershell
-# 툴체인·Windows SDK 환경 점검
+# Check Rust toolchain, Git, and Windows SDK
 .\scripts\cargo-msvc.cmd check-env
 
-# 포맷, Clippy(-D warnings), 전체 테스트, cargo doc, 아키텍처 경계 검증
+# Run fmt check, Clippy (-D warnings), all tests, cargo doc, and TECH-02 boundary guards
 .\scripts\cargo-msvc.cmd verify
 
-# 헤드리스 UI 스냅샷(16종) 캡처
+# Capture headless UI snapshots (19 views under target/ui-captures)
 .\scripts\cargo-msvc.cmd ui-capture
 
-# Release 빌드 + Windows Installer(.exe) + Portable ZIP(.zip) + SHA256SUMS.txt 생성
+# Build release binary + Windows Installer (.exe) + Portable ZIP (.zip) + SHA256SUMS.txt
 .\scripts\cargo-msvc.cmd dist
 ```
 
 ---
 
-## 설계 문서 인덱스
+## Specification Index
 
-| 구분 | 문서 ID | 파일 |
+| Area | Doc ID | Document |
 | :--- | :--- | :--- |
-| 제품 기획 | `PRD-01` | [01-product-overview.md](docs/prd/01-product-overview.md) |
-| 기능 명세 | `PRD-02` | [02-functional-spec.md](docs/prd/02-functional-spec.md) |
-| UX & 디자인 토큰 | `PRD-03` | [03-ux-and-design-spec.md](docs/prd/03-ux-and-design-spec.md) |
-| 시각 벤치마크 | `DESIGN-01` | [antigravity-visual-benchmark.md](docs/design/antigravity-visual-benchmark.md) |
-| 기술 검토 & ADR | `TECH-01` | [01-tech-stack-evaluation.md](docs/tech/01-tech-stack-evaluation.md) |
-| 시스템 아키텍처 | `TECH-02` | [02-system-architecture.md](docs/tech/02-system-architecture.md) |
-| 구현 로드맵 | `TECH-03` | [03-implementation-roadmap.md](docs/tech/03-implementation-roadmap.md) |
+| Product Vision | `PRD-01` | [01-product-overview.md](docs/prd/01-product-overview.md) |
+| Functional Spec | `PRD-02` | [02-functional-spec.md](docs/prd/02-functional-spec.md) |
+| UX & Design Tokens | `PRD-03` | [03-ux-and-design-spec.md](docs/prd/03-ux-and-design-spec.md) |
+| Visual Benchmark | `DESIGN-01` | [antigravity-visual-benchmark.md](docs/design/antigravity-visual-benchmark.md) |
+| Tech Stack & ADRs | `TECH-01` | [01-tech-stack-evaluation.md](docs/tech/01-tech-stack-evaluation.md) |
+| System Architecture | `TECH-02` | [02-system-architecture.md](docs/tech/02-system-architecture.md) |
+| Roadmap | `TECH-03` | [03-implementation-roadmap.md](docs/tech/03-implementation-roadmap.md) |
 
 ---
 
-## 기여 및 라이선스
+## Contributing & License
 
-- 기여 가이드: [CONTRIBUTING.md](CONTRIBUTING.md)
-- 변경 이력: [CHANGELOG.md](CHANGELOG.md)
-- 보안 취약점 제보: [SECURITY.md](SECURITY.md)
-- 라이선스: Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE). 번들 폰트는 `assets/fonts/` 내 각 SIL OFL 1.1 라이선스를 따릅니다.
+- Contributing Guide: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Changelog: [CHANGELOG.md](CHANGELOG.md)
+- Security Policy: [SECURITY.md](SECURITY.md)
+- License: Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE). Bundled fonts follow their SIL OFL 1.1 licenses under `assets/fonts/`.

@@ -3116,7 +3116,7 @@ checksum = "35fb2e5f958ec131621fdd531e9fc186ed768cbe395337403ae56c17a74c68ec"
 
 [[package]]
 name = "penna-app"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "iced",
  "iced_test",
@@ -3125,13 +3125,14 @@ dependencies = [
  "penna-fs",
  "penna-render",
  "rfd",
+ "sys-locale",
  "tracing-subscriber",
  "winresource",
 ]
 
 [[package]]
 name = "penna-core"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "pulldown-cmark",
  "serde",
@@ -3140,7 +3141,7 @@ dependencies = [
 
 [[package]]
 name = "penna-editor"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "penna-core",
  "ropey",
@@ -3150,7 +3151,7 @@ dependencies = [
 
 [[package]]
 name = "penna-fs"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "blake3",
  "directories",
@@ -3164,7 +3165,7 @@ dependencies = [
 
 [[package]]
 name = "penna-render"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "blake3",
  "image",
@@ -5638,7 +5639,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "1.0.0"
+version = "1.1.0"
 
 [[package]]
 name = "xxhash-rust"

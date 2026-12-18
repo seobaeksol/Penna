@@ -1,27 +1,29 @@
 ---
 name: Bug report
-about: Penna 실행, 렌더링, 한글 IME, 패키징 문제를 제보합니다.
+about: Report a bug in Penna startup, rendering, IME composition, or packaging.
 title: "[Bug] "
 labels: bug
 assignees: ''
 ---
 
-**증상 설명 (Describe the bug)**
-어떤 문제가 발생했는지 간단명료하게 적어 주세요.
+> English is preferred, though Korean, Japanese, and Chinese are also welcome.
 
-**재현 방법 (To Reproduce)**
-1. 실행 방식 (Installer / Portable ZIP / 소스 빌드):
-2. 연 파일 또는 수행한 동작:
-3. 발생한 결과:
+**Describe the bug**
+A clear and concise description of what went wrong.
 
-**기대한 동작 (Expected behavior)**
-원래 어떻게 동작해야 하는지 적어 주세요.
+**To Reproduce**
+1. Distribution used (Installer / Portable ZIP / Source build):
+2. File opened or actions performed:
+3. Observed behavior:
 
-**실행 환경 (Environment)**
-- OS: (예: Windows 11 24H2 x64)
-- Penna Version: (예: v1.0.0)
+**Expected behavior**
+What you expected to happen instead.
+
+**Environment**
+- OS: (e.g., Windows 11 24H2 x64)
+- Penna Version: (e.g., v1.1.0)
 - Distribution: (Installer / Portable ZIP)
-- Font / Titlebar Setting: (예: Compact / Native OS, Pretendard)
+- Settings (Language / Titlebar / Fonts): (e.g., Auto, Compact, Pretendard)
 
-**추가 자료 / 샘플 `.md` 또는 스크린샷**
-문제를 재현할 수 있는 마크다운 스니펫이나 스크린샷이 있다면 첨부해 주세요.
+**Additional context / Sample `.md` or Screenshots**
+Attach a minimal Markdown snippet or screenshot if available.

@@ -5,7 +5,9 @@ use iced::widget::{
     text_input,
 };
 use iced::{Alignment, Border, Color, Element, Length, Padding};
-use penna_fs::{ReadableWidth, TabScrollbarMode, ThemeSetting, TitlebarStyle, fuzzy_score};
+use penna_fs::{
+    LanguageSetting, ReadableWidth, TabScrollbarMode, ThemeSetting, TitlebarStyle, fuzzy_score,
+};
 
 use crate::fonts::{ActiveFonts, MONO_PRESETS, PROSE_PRESETS};
 use crate::state::{Message, PendingClose, PennaApp, PopupOverlay, SettingsSection};
@@ -190,17 +192,18 @@ pub(crate) fn render_tab_bar(app: &PennaApp, theme: PennaTheme) -> Element<'_, M
 /// Renders the collapsible Workspace Markdown file tree sidebar (`PRD-02` `F-03.3`).
 pub(crate) fn render_sidebar(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message> {
     let fonts = app.active_fonts;
+    let t = app.tr();
     let root_name = app
         .workspace_root
         .as_ref()
         .and_then(|p| p.file_name())
         .map_or_else(
-            || "NO WORKSPACE".to_string(),
+            || t.no_workspace_heading.to_string(),
             |n| n.to_string_lossy().to_uppercase(),
         );
 
     let header_actions = row![
-        button(text("Folder").size(11).font(fonts.sans_semibold()))
+        button(text(t.sidebar_folder).size(11).font(fonts.sans_semibold()))
             .padding([2, 7])
             .style(outline_button_style(theme))
             .on_press(Message::OpenFolderDialog),
@@ -208,7 +211,7 @@ pub(crate) fn render_sidebar(app: &PennaApp, theme: PennaTheme) -> Element<'_, M
             .padding([2, 7])
             .style(ghost_button_style(theme, false))
             .on_press(Message::RefreshWorkspace),
-        button(text("Home").size(11).font(fonts.sans()))
+        button(text(t.sidebar_home).size(11).font(fonts.sans()))
             .padding([2, 7])
             .style(ghost_button_style(
                 theme,
@@ -242,7 +245,7 @@ pub(crate) fn render_sidebar(app: &PennaApp, theme: PennaTheme) -> Element<'_, M
     if app.workspace_root.is_none() {
         push_sidebar_no_workspace(app, theme, &mut rows);
     } else if app.workspace_files.is_empty() {
-        push_sidebar_empty_workspace(theme, fonts, &mut rows);
+        push_sidebar_empty_workspace(app, theme, fonts, &mut rows);
     } else {
         push_sidebar_entries(app, theme, &mut rows);
     }
@@ -274,26 +277,31 @@ fn push_sidebar_no_workspace<'a>(
     rows: &mut Vec<Element<'a, Message>>,
 ) {
     let fonts = app.active_fonts;
+    let t = app.tr();
     rows.push(
-        text("Open a folder to browse Markdown files.")
+        text(t.sidebar_no_workspace_hint)
             .size(12)
             .font(fonts.sans())
             .color(theme.text_secondary)
             .into(),
     );
     rows.push(
-        button(text("Open Folder...").size(12).font(fonts.sans_semibold()))
-            .padding([5, 10])
-            .style(outline_button_style(theme))
-            .on_press(Message::OpenFolderDialog)
-            .into(),
+        button(
+            text(t.sidebar_open_folder)
+                .size(12)
+                .font(fonts.sans_semibold()),
+        )
+        .padding([5, 10])
+        .style(outline_button_style(theme))
+        .on_press(Message::OpenFolderDialog)
+        .into(),
     );
     if app.config.recent_workspaces.is_empty() {
         return;
     }
     rows.push(
         container(
-            text("RECENT WORKSPACES")
+            text(t.recent_workspaces)
                 .size(10.5)
                 .font(fonts.sans_bold())
                 .color(theme.text_muted),
@@ -322,24 +330,30 @@ fn push_sidebar_no_workspace<'a>(
     }
 }
 
-fn push_sidebar_empty_workspace(
+fn push_sidebar_empty_workspace<'a>(
+    app: &'a PennaApp,
     theme: PennaTheme,
     fonts: ActiveFonts,
-    rows: &mut Vec<Element<'_, Message>>,
+    rows: &mut Vec<Element<'a, Message>>,
 ) {
+    let t = app.tr();
     rows.push(
-        text("No .md files in this folder.")
+        text(t.sidebar_empty_folder)
             .size(12)
             .font(fonts.sans())
             .color(theme.text_secondary)
             .into(),
     );
     rows.push(
-        button(text("New Note").size(12).font(fonts.sans_semibold()))
-            .padding([5, 10])
-            .style(outline_button_style(theme))
-            .on_press(Message::NewTab)
-            .into(),
+        button(
+            text(t.sidebar_new_note)
+                .size(12)
+                .font(fonts.sans_semibold()),
+        )
+        .padding([5, 10])
+        .style(outline_button_style(theme))
+        .on_press(Message::NewTab)
+        .into(),
     );
 }
 
@@ -417,6 +431,7 @@ fn push_sidebar_entries<'a>(
 /// Renders the Start / Welcome screen shown when Penna launches without an open document.
 pub(crate) fn render_welcome_body(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message> {
     let fonts = app.active_fonts;
+    let t = app.tr();
 
     let action_card = |title: &'static str, shortcut: &'static str, msg: Message| {
         button(
@@ -439,9 +454,13 @@ pub(crate) fn render_welcome_body(app: &PennaApp, theme: PennaTheme) -> Element<
     };
 
     let actions = row![
-        action_card("Open Workspace", "Ctrl+Shift+O", Message::OpenFolderDialog),
-        action_card("Open File", "Ctrl+O", Message::OpenFileDialog),
-        action_card("New Document", "Ctrl+N", Message::NewTab),
+        action_card(
+            t.welcome_open_workspace,
+            "Ctrl+Shift+O",
+            Message::OpenFolderDialog
+        ),
+        action_card(t.welcome_open_file, "Ctrl+O", Message::OpenFileDialog),
+        action_card(t.welcome_new_document, "Ctrl+N", Message::NewTab),
     ]
     .spacing(12)
     .width(Length::Fill);
@@ -451,7 +470,7 @@ pub(crate) fn render_welcome_body(app: &PennaApp, theme: PennaTheme) -> Element<
             .size(34)
             .font(fonts.sans_bold())
             .color(theme.text_primary),
-        text("Pure-Rust Native Markdown Viewer & Editor")
+        text(t.welcome_subtitle)
             .size(14.5)
             .font(fonts.sans())
             .color(theme.text_secondary),
@@ -478,7 +497,7 @@ pub(crate) fn render_welcome_body(app: &PennaApp, theme: PennaTheme) -> Element<
         )
         .push(rule::horizontal(1).style(subtle_rule_style(theme)))
         .push(
-            text("Tip: Drag & drop any folder or .md file into this window to open it.")
+            text(t.welcome_tip)
                 .size(12)
                 .font(fonts.sans())
                 .color(theme.text_muted),
@@ -513,6 +532,7 @@ pub(crate) fn render_welcome_body(app: &PennaApp, theme: PennaTheme) -> Element<
 
 fn render_recent_workspaces_column(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message> {
     let fonts = app.active_fonts;
+    let t = app.tr();
     let recent_ws: Vec<_> = app
         .config
         .recent_workspaces
@@ -522,7 +542,7 @@ fn render_recent_workspaces_column(app: &PennaApp, theme: PennaTheme) -> Element
         .collect();
 
     let mut ws_col = column![
-        text("RECENT WORKSPACES")
+        text(t.recent_workspaces)
             .size(11.5)
             .font(fonts.sans_bold())
             .color(theme.text_muted),
@@ -533,7 +553,7 @@ fn render_recent_workspaces_column(app: &PennaApp, theme: PennaTheme) -> Element
 
     if recent_ws.is_empty() {
         ws_col = ws_col.push(
-            text("No recent workspaces yet.")
+            text(t.no_recent_workspaces)
                 .size(12.5)
                 .font(fonts.sans())
                 .color(theme.text_muted),
@@ -571,6 +591,7 @@ fn render_recent_workspaces_column(app: &PennaApp, theme: PennaTheme) -> Element
 
 fn render_recent_files_column(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message> {
     let fonts = app.active_fonts;
+    let t = app.tr();
     let recent_files: Vec<_> = app
         .config
         .recent_files
@@ -580,7 +601,7 @@ fn render_recent_files_column(app: &PennaApp, theme: PennaTheme) -> Element<'_, 
         .collect();
 
     let mut files_col = column![
-        text("RECENT FILES")
+        text(t.recent_files)
             .size(11.5)
             .font(fonts.sans_bold())
             .color(theme.text_muted),
@@ -591,7 +612,7 @@ fn render_recent_files_column(app: &PennaApp, theme: PennaTheme) -> Element<'_, 
 
     if recent_files.is_empty() {
         files_col = files_col.push(
-            text("No recent files yet.")
+            text(t.no_recent_files)
                 .size(12.5)
                 .font(fonts.sans())
                 .color(theme.text_muted),
@@ -647,18 +668,19 @@ pub(crate) fn render_search_bar(
     show_replace: bool,
 ) -> Element<'_, Message> {
     let fonts = app.active_fonts;
+    let t = app.tr();
     let count_text = if app.search_query.is_empty() {
-        "0 matches".to_string()
+        app.locale.matches_count(0)
     } else {
-        format!("{} matches", app.tab().search_matches.len())
+        app.locale.matches_count(app.tab().search_matches.len())
     };
 
     let find_row = row![
-        text("Find:")
+        text(t.find_label)
             .size(13)
             .font(fonts.sans_semibold())
             .color(theme.text_secondary),
-        text_input("Search document...", &app.search_query)
+        text_input(t.search_placeholder, &app.search_query)
             .on_input(Message::SearchQueryChanged)
             .width(Length::Fixed(260.0))
             .size(13),
@@ -666,12 +688,12 @@ pub(crate) fn render_search_bar(
             .size(12.5)
             .font(fonts.mono())
             .color(theme.text_muted),
-        button(text("Replace").size(12).font(fonts.sans()))
+        button(text(t.replace_btn).size(12).font(fonts.sans()))
             .padding([3, 8])
             .style(ghost_button_style(theme, show_replace))
             .on_press(Message::ToggleReplace),
         space::horizontal(),
-        button(text("Close").size(12).font(fonts.sans()))
+        button(text(t.close_btn).size(12).font(fonts.sans()))
             .padding([3, 8])
             .style(outline_button_style(theme))
             .on_press(Message::ToggleSearch),
@@ -683,16 +705,16 @@ pub(crate) fn render_search_bar(
     if show_replace {
         content = content.push(
             row![
-                text("Replace:")
+                text(t.replace_label)
                     .size(13)
                     .font(fonts.sans_semibold())
                     .color(theme.text_secondary),
-                text_input("Replace with...", &app.replace_query)
+                text_input(t.replace_placeholder, &app.replace_query)
                     .on_input(Message::ReplaceQueryChanged)
                     .on_submit(Message::ReplaceAllMatches)
                     .width(Length::Fixed(260.0))
                     .size(13),
-                button(text("Replace All").size(12).font(fonts.sans_semibold()))
+                button(text(t.replace_all_btn).size(12).font(fonts.sans_semibold()))
                     .padding([3, 10])
                     .style(outline_button_style(theme))
                     .on_press(Message::ReplaceAllMatches),
@@ -749,7 +771,7 @@ pub(crate) fn render_tab_overflow_popup(app: &PennaApp, theme: PennaTheme) -> El
 
     let card = container(
         column![
-            text(format!("OPEN TABS ({})", app.tabs.len()))
+            text(app.locale.open_tabs_header(app.tabs.len()))
                 .size(11)
                 .font(fonts.sans_bold())
                 .color(theme.text_muted),
@@ -787,6 +809,7 @@ pub(crate) fn render_hamburger_menu_popup(
     theme: PennaTheme,
 ) -> Element<'_, Message> {
     let fonts = app.active_fonts;
+    let t = app.tr();
     let menu_item = |label: &'static str, shortcut: &'static str, msg: Message| {
         button(
             row![
@@ -810,31 +833,31 @@ pub(crate) fn render_hamburger_menu_popup(
 
     let card = container(
         column![
-            menu_item("New Document", "Ctrl+N", Message::NewTab),
-            menu_item("Open File...", "Ctrl+O", Message::OpenFileDialog),
+            menu_item(t.menu_new_document, "Ctrl+N", Message::NewTab),
+            menu_item(t.menu_open_file, "Ctrl+O", Message::OpenFileDialog),
             menu_item(
-                "Open Workspace...",
+                t.menu_open_workspace,
                 "Ctrl+Shift+O",
                 Message::OpenFolderDialog
             ),
-            menu_item("Save", "Ctrl+S", Message::SaveDocument),
-            menu_item("Save As...", "Ctrl+Shift+S", Message::SaveDocumentAs),
+            menu_item(t.menu_save, "Ctrl+S", Message::SaveDocument),
+            menu_item(t.menu_save_as, "Ctrl+Shift+S", Message::SaveDocumentAs),
             rule::horizontal(1).style(subtle_rule_style(theme)),
-            menu_item("Export HTML...", "", Message::ExportHtml),
-            menu_item("Export PDF...", "", Message::ExportPdf),
+            menu_item(t.menu_export_html, "", Message::ExportHtml),
+            menu_item(t.menu_export_pdf, "", Message::ExportPdf),
             rule::horizontal(1).style(subtle_rule_style(theme)),
-            menu_item("Quick Open...", "Ctrl+P", Message::OpenQuickOpen),
-            menu_item("Start / Welcome", "", Message::ShowWelcome),
-            menu_item("Toggle Files Sidebar", "Ctrl+B", Message::ToggleSidebar),
-            menu_item("Toggle Outline TOC", "Ctrl+Shift+L", Message::ToggleToc),
-            menu_item("Find & Replace", "Ctrl+H", Message::ToggleReplace),
+            menu_item(t.menu_quick_open, "Ctrl+P", Message::OpenQuickOpen),
+            menu_item(t.menu_welcome, "", Message::ShowWelcome),
+            menu_item(t.menu_toggle_files, "Ctrl+B", Message::ToggleSidebar),
+            menu_item(t.menu_toggle_toc, "Ctrl+Shift+L", Message::ToggleToc),
+            menu_item(t.menu_find_replace, "Ctrl+H", Message::ToggleReplace),
             rule::horizontal(1).style(subtle_rule_style(theme)),
-            menu_item("Settings...", "Ctrl+,", Message::OpenSettings),
-            menu_item("Quit", "", Message::RequestAppClose),
+            menu_item(t.menu_settings, "Ctrl+,", Message::OpenSettings),
+            menu_item(t.menu_quit, "", Message::RequestAppClose),
         ]
         .spacing(2),
     )
-    .width(Length::Fixed(248.0))
+    .width(Length::Fixed(268.0))
     .padding(8)
     .style(move |_| popup_card_style(theme));
 
@@ -856,6 +879,7 @@ pub(crate) fn render_hamburger_menu_popup(
 /// Renders the bottom-right `Width` selector popover anchored above the status bar.
 pub(crate) fn render_width_menu_popup(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message> {
     let fonts = app.active_fonts;
+    let t = app.tr();
     let width_item = |label: &'static str, detail: &'static str, preset: ReadableWidth| {
         let active = app.config.readable_width == preset;
         let check = if active { "✓" } else { " " };
@@ -890,19 +914,19 @@ pub(crate) fn render_width_menu_popup(app: &PennaApp, theme: PennaTheme) -> Elem
 
     let card = container(
         column![
-            text("READABLE WIDTH")
+            text(t.readable_width_header)
                 .size(10.5)
                 .font(fonts.sans_bold())
                 .color(theme.text_muted),
             rule::horizontal(1).style(subtle_rule_style(theme)),
-            width_item("Narrow", "640px", ReadableWidth::Narrow),
-            width_item("Medium", "780px", ReadableWidth::Medium),
-            width_item("Wide", "960px", ReadableWidth::Wide),
-            width_item("Full", "100%", ReadableWidth::Full),
+            width_item(t.width_narrow, "640px", ReadableWidth::Narrow),
+            width_item(t.width_medium, "780px", ReadableWidth::Medium),
+            width_item(t.width_wide, "960px", ReadableWidth::Wide),
+            width_item(t.width_full, "100%", ReadableWidth::Full),
         ]
         .spacing(3),
     )
-    .width(Length::Fixed(204.0))
+    .width(Length::Fixed(212.0))
     .padding(8)
     .style(move |_| popup_card_style(theme));
 
@@ -928,6 +952,7 @@ pub(crate) fn render_settings_modal(
     active_section: SettingsSection,
 ) -> Element<'_, Message> {
     let fonts = app.active_fonts;
+    let t = app.tr();
     let nav_btn = |label: &'static str, section: SettingsSection| {
         let active = active_section == section;
         button(text(label).size(13).font(if active {
@@ -943,14 +968,14 @@ pub(crate) fn render_settings_modal(
 
     let sidebar = container(
         column![
-            nav_btn("Appearance", SettingsSection::Appearance),
-            nav_btn("Typography", SettingsSection::Typography),
-            nav_btn("Editor & Layout", SettingsSection::Editor),
-            nav_btn("Workspace", SettingsSection::Workspace),
+            nav_btn(t.nav_appearance, SettingsSection::Appearance),
+            nav_btn(t.nav_typography, SettingsSection::Typography),
+            nav_btn(t.nav_editor, SettingsSection::Editor),
+            nav_btn(t.nav_workspace, SettingsSection::Workspace),
         ]
         .spacing(4),
     )
-    .width(Length::Fixed(164.0))
+    .width(Length::Fixed(172.0))
     .height(Length::Fill)
     .padding(8)
     .style(move |_| iced::widget::container::Style {
@@ -971,12 +996,12 @@ pub(crate) fn render_settings_modal(
     };
 
     let header = row![
-        text("Settings")
+        text(t.settings_title)
             .size(16)
             .font(fonts.sans_bold())
             .color(theme.text_primary),
         space::horizontal(),
-        button(text("Close (Esc)").size(12).font(fonts.sans()))
+        button(text(t.close_esc).size(12).font(fonts.sans()))
             .padding([4, 10])
             .style(outline_button_style(theme))
             .on_press(Message::CloseModal),
@@ -1000,7 +1025,7 @@ pub(crate) fn render_settings_modal(
         ]
         .spacing(12),
     )
-    .width(Length::Fixed(720.0))
+    .width(Length::Fixed(760.0))
     .height(Length::Fixed(500.0))
     .padding(18)
     .style(move |_| popup_card_style(theme));
@@ -1020,6 +1045,7 @@ pub(crate) fn render_settings_modal(
 
 fn render_settings_appearance(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message> {
     let fonts = app.active_fonts;
+    let t = app.tr();
     let choice = |label: &'static str, active: bool, msg: Message| {
         button(text(label).size(12.5).font(fonts.sans()))
             .padding([5, 12])
@@ -1028,48 +1054,77 @@ fn render_settings_appearance(app: &PennaApp, theme: PennaTheme) -> Element<'_, 
     };
 
     column![
-        settings_heading("Titlebar Style", theme, fonts),
+        settings_heading(t.heading_language, theme, fonts),
         row![
             choice(
-                "Compact (Default)",
+                t.lang_system,
+                app.config.language == LanguageSetting::System,
+                Message::SetLanguage(LanguageSetting::System),
+            ),
+            choice(
+                "English",
+                app.config.language == LanguageSetting::En,
+                Message::SetLanguage(LanguageSetting::En),
+            ),
+            choice(
+                "한국어",
+                app.config.language == LanguageSetting::Ko,
+                Message::SetLanguage(LanguageSetting::Ko),
+            ),
+            choice(
+                "日本語",
+                app.config.language == LanguageSetting::Ja,
+                Message::SetLanguage(LanguageSetting::Ja),
+            ),
+            choice(
+                "简体中文",
+                app.config.language == LanguageSetting::ZhCn,
+                Message::SetLanguage(LanguageSetting::ZhCn),
+            ),
+        ]
+        .spacing(8),
+        settings_heading(t.heading_titlebar, theme, fonts),
+        row![
+            choice(
+                t.titlebar_compact,
                 app.config.titlebar_style == TitlebarStyle::Compact,
                 Message::SetTitlebarStyle(TitlebarStyle::Compact),
             ),
             choice(
-                "Native OS",
+                t.titlebar_native,
                 app.config.titlebar_style == TitlebarStyle::Native,
                 Message::SetTitlebarStyle(TitlebarStyle::Native),
             ),
         ]
         .spacing(8),
-        settings_heading("Color Theme", theme, fonts),
+        settings_heading(t.heading_color_theme, theme, fonts),
         row![
             choice(
-                "System",
+                t.theme_system,
                 app.config.theme == ThemeSetting::System,
                 Message::SetThemeSetting(ThemeSetting::System),
             ),
             choice(
-                "Light",
+                t.theme_light,
                 app.config.theme == ThemeSetting::Light,
                 Message::SetThemeSetting(ThemeSetting::Light),
             ),
             choice(
-                "Dark",
+                t.theme_dark,
                 app.config.theme == ThemeSetting::Dark,
                 Message::SetThemeSetting(ThemeSetting::Dark),
             ),
         ]
         .spacing(8),
-        settings_heading("Tab Bar Scrollbar", theme, fonts),
+        settings_heading(t.heading_tab_scrollbar, theme, fonts),
         row![
             choice(
-                "Hidden (Wheel Scroll, Default)",
+                t.tab_scroll_hidden,
                 app.config.tab_scrollbar == TabScrollbarMode::Hidden,
                 Message::SetTabScrollbarMode(TabScrollbarMode::Hidden),
             ),
             choice(
-                "Thin (3px)",
+                t.tab_scroll_thin,
                 app.config.tab_scrollbar == TabScrollbarMode::Thin,
                 Message::SetTabScrollbarMode(TabScrollbarMode::Thin),
             ),
@@ -1082,11 +1137,17 @@ fn render_settings_appearance(app: &PennaApp, theme: PennaTheme) -> Element<'_, 
 
 fn render_settings_typography(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message> {
     let fonts = app.active_fonts;
+    let t = app.tr();
     let mut prose_row = row![].spacing(6);
     for preset in PROSE_PRESETS {
         let active = app.config.prose_font.eq_ignore_ascii_case(preset.id);
+        let label = if preset.id == "System" {
+            t.font_system
+        } else {
+            preset.label
+        };
         prose_row = prose_row.push(
-            button(text(preset.label).size(12).font(fonts.sans()))
+            button(text(label).size(12).font(fonts.sans()))
                 .padding([4, 10])
                 .style(ghost_button_style(theme, active))
                 .on_press(Message::SelectProseFont(preset.id.to_string())),
@@ -1096,8 +1157,13 @@ fn render_settings_typography(app: &PennaApp, theme: PennaTheme) -> Element<'_, 
     let mut mono_row = row![].spacing(6);
     for preset in MONO_PRESETS {
         let active = app.config.mono_font.eq_ignore_ascii_case(preset.id);
+        let label = if preset.id == "System" {
+            t.font_system
+        } else {
+            preset.label
+        };
         mono_row = mono_row.push(
-            button(text(preset.label).size(12).font(fonts.sans()))
+            button(text(label).size(12).font(fonts.sans()))
                 .padding([4, 10])
                 .style(ghost_button_style(theme, active))
                 .on_press(Message::SelectMonoFont(preset.id.to_string())),
@@ -1105,37 +1171,37 @@ fn render_settings_typography(app: &PennaApp, theme: PennaTheme) -> Element<'_, 
     }
 
     column![
-        settings_heading("Prose Font", theme, fonts),
+        settings_heading(t.heading_prose_font, theme, fonts),
         prose_row,
         row![
-            text_input("Custom prose font...", &app.custom_prose_input)
+            text_input(t.custom_prose_placeholder, &app.custom_prose_input)
                 .on_input(Message::CustomProseInputChanged)
                 .on_submit(Message::ApplyCustomProseFont)
                 .width(Length::Fixed(240.0))
                 .size(12.5),
-            button(text("Apply").size(12).font(fonts.sans()))
+            button(text(t.apply_btn).size(12).font(fonts.sans()))
                 .padding([4, 10])
                 .style(outline_button_style(theme))
                 .on_press(Message::ApplyCustomProseFont),
         ]
         .spacing(8)
         .align_y(Alignment::Center),
-        settings_heading("Code Monospace Font", theme, fonts),
+        settings_heading(t.heading_mono_font, theme, fonts),
         mono_row,
         row![
-            text_input("Custom mono font...", &app.custom_mono_input)
+            text_input(t.custom_mono_placeholder, &app.custom_mono_input)
                 .on_input(Message::CustomMonoInputChanged)
                 .on_submit(Message::ApplyCustomMonoFont)
                 .width(Length::Fixed(240.0))
                 .size(12.5),
-            button(text("Apply").size(12).font(fonts.sans()))
+            button(text(t.apply_btn).size(12).font(fonts.sans()))
                 .padding([4, 10])
                 .style(outline_button_style(theme))
                 .on_press(Message::ApplyCustomMonoFont),
         ]
         .spacing(8)
         .align_y(Alignment::Center),
-        settings_heading("Font Size & Line Height", theme, fonts),
+        settings_heading(t.heading_font_size_line, theme, fonts),
         row![
             button(text("A-").size(12).font(fonts.sans()))
                 .padding([4, 10])
@@ -1154,7 +1220,7 @@ fn render_settings_typography(app: &PennaApp, theme: PennaTheme) -> Element<'_, 
                 .padding([4, 10])
                 .style(outline_button_style(theme))
                 .on_press(Message::AdjustLineHeight(-0.1)),
-            text(format!("Line {:.1}", app.config.line_height))
+            text(app.locale.line_height_value(app.config.line_height))
                 .size(12.5)
                 .font(fonts.mono())
                 .color(theme.text_primary),
@@ -1165,7 +1231,7 @@ fn render_settings_typography(app: &PennaApp, theme: PennaTheme) -> Element<'_, 
         ]
         .spacing(8)
         .align_y(Alignment::Center),
-        text("Custom .ttf/.otf fonts in %APPDATA%\\Penna\\fonts\\ are loaded automatically.")
+        text(t.custom_font_hint)
             .size(11.5)
             .font(fonts.sans())
             .color(theme.text_muted),
@@ -1176,6 +1242,7 @@ fn render_settings_typography(app: &PennaApp, theme: PennaTheme) -> Element<'_, 
 
 fn render_settings_editor(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message> {
     let fonts = app.active_fonts;
+    let t = app.tr();
     let width_btn = |label: &'static str, preset: ReadableWidth| {
         button(text(label).size(12.5).font(fonts.sans()))
             .padding([5, 12])
@@ -1187,20 +1254,20 @@ fn render_settings_editor(app: &PennaApp, theme: PennaTheme) -> Element<'_, Mess
     };
 
     column![
-        settings_heading("Readable Document Width", theme, fonts),
+        settings_heading(t.heading_readable_width, theme, fonts),
         row![
-            width_btn("Narrow (640px)", ReadableWidth::Narrow),
-            width_btn("Medium (780px)", ReadableWidth::Medium),
-            width_btn("Wide (960px)", ReadableWidth::Wide),
-            width_btn("Full (100%)", ReadableWidth::Full),
+            width_btn(t.width_narrow_detail, ReadableWidth::Narrow),
+            width_btn(t.width_medium_detail, ReadableWidth::Medium),
+            width_btn(t.width_wide_detail, ReadableWidth::Wide),
+            width_btn(t.width_full_detail, ReadableWidth::Full),
         ]
         .spacing(8),
-        settings_heading("Code Blocks", theme, fonts),
+        settings_heading(t.heading_code_blocks, theme, fonts),
         button(
             text(if app.config.show_code_line_numbers {
-                "Line Numbers: On"
+                t.line_numbers_on
             } else {
-                "Line Numbers: Off"
+                t.line_numbers_off
             })
             .size(12.5)
             .font(fonts.sans()),
@@ -1215,30 +1282,27 @@ fn render_settings_editor(app: &PennaApp, theme: PennaTheme) -> Element<'_, Mess
 
 fn render_settings_workspace(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message> {
     let fonts = app.active_fonts;
+    let t = app.tr();
     column![
-        settings_heading("Dropped Image Assets Folder", theme, fonts),
+        settings_heading(t.heading_assets_dir, theme, fonts),
         row![
             text_input("assets", &app.assets_dir_input)
                 .on_input(Message::AssetsDirInputChanged)
                 .on_submit(Message::ApplyAssetsDir)
                 .width(Length::Fixed(220.0))
                 .size(12.5),
-            button(text("Apply").size(12).font(fonts.sans()))
+            button(text(t.apply_btn).size(12).font(fonts.sans()))
                 .padding([4, 10])
                 .style(outline_button_style(theme))
                 .on_press(Message::ApplyAssetsDir),
         ]
         .spacing(8)
         .align_y(Alignment::Center),
-        settings_heading("History", theme, fonts),
-        button(
-            text("Clear Recent Workspaces & Files")
-                .size(12.5)
-                .font(fonts.sans())
-        )
-        .padding([5, 12])
-        .style(outline_button_style(theme))
-        .on_press(Message::ClearRecentHistory),
+        settings_heading(t.heading_history, theme, fonts),
+        button(text(t.clear_recent_history).size(12.5).font(fonts.sans()))
+            .padding([5, 12])
+            .style(outline_button_style(theme))
+            .on_press(Message::ClearRecentHistory),
     ]
     .spacing(10)
     .into()
@@ -1283,6 +1347,7 @@ pub(crate) fn render_quick_open_modal<'a>(
     query: &'a str,
 ) -> Element<'a, Message> {
     let fonts = app.active_fonts;
+    let t = app.tr();
     let mut matches: Vec<(i32, &penna_fs::WorkspaceEntry)> = app
         .workspace_files
         .iter()
@@ -1311,18 +1376,18 @@ pub(crate) fn render_quick_open_modal<'a>(
     let modal_card = container(
         column![
             row![
-                text("Quick Open (Ctrl+P)")
+                text(t.quick_open_title)
                     .size(13)
                     .font(fonts.sans_semibold())
                     .color(theme.text_secondary),
                 space::horizontal(),
-                button(text("Esc").size(11.5).font(fonts.mono()))
+                button(text(t.esc_label).size(11.5).font(fonts.mono()))
                     .padding([2, 8])
                     .style(outline_button_style(theme))
                     .on_press(Message::CloseModal),
             ]
             .align_y(Alignment::Center),
-            text_input("Type filename to open...", query)
+            text_input(t.quick_open_placeholder, query)
                 .on_input(Message::QuickOpenQueryChanged)
                 .on_submit(Message::QuickOpenSubmit)
                 .padding(8)
@@ -1368,6 +1433,7 @@ pub(crate) fn render_quick_open_modal<'a>(
 pub(crate) fn render_lightbox_modal<'a>(
     theme: PennaTheme,
     fonts: ActiveFonts,
+    close_label: &'static str,
     title: &'a str,
     handle: &'a Handle,
     width: u32,
@@ -1379,7 +1445,7 @@ pub(crate) fn render_lightbox_modal<'a>(
             .font(fonts.sans_semibold())
             .color(theme.text_primary),
         space::horizontal(),
-        button(text("Close (Esc)").size(12).font(fonts.sans()))
+        button(text(close_label).size(12).font(fonts.sans()))
             .padding([4, 10])
             .style(outline_button_style(theme))
             .on_press(Message::CloseModal),
@@ -1428,38 +1494,32 @@ pub(crate) fn render_unsaved_confirm_modal(
     pending: PendingClose,
 ) -> Element<'_, Message> {
     let fonts = app.active_fonts;
+    let t = app.tr();
     let prompt = match pending {
         PendingClose::Tab(idx) => {
             let title = app.tabs.get(idx).map_or_else(
                 || "Untitled.md".to_string(),
                 crate::tabs::DocumentTab::title,
             );
-            format!(
-                "Save changes to \"{}\" before closing?",
-                title.trim_end_matches('*')
-            )
+            app.locale.save_tab_prompt(&title)
         }
         PendingClose::Window(_) => {
             let dirty_count = app.tabs.iter().filter(|t| t.buffer.is_dirty()).count();
-            if dirty_count == 1 {
-                "You have 1 tab with unsaved changes. Save before exiting?".to_string()
-            } else {
-                format!("You have {dirty_count} tabs with unsaved changes. Save before exiting?")
-            }
+            app.locale.save_window_prompt(dirty_count)
         }
     };
 
     let actions = row![
         space::horizontal(),
-        button(text("Cancel").size(12.5).font(fonts.sans()))
+        button(text(t.cancel_btn).size(12.5).font(fonts.sans()))
             .padding([6, 12])
             .style(ghost_button_style(theme, false))
             .on_press(Message::ConfirmCloseCancel),
-        button(text("Don't Save").size(12.5).font(fonts.sans()))
+        button(text(t.dont_save_btn).size(12.5).font(fonts.sans()))
             .padding([6, 12])
             .style(outline_button_style(theme))
             .on_press(Message::ConfirmCloseDiscard),
-        button(text("Save").size(12.5).font(fonts.sans_semibold()))
+        button(text(t.save_btn).size(12.5).font(fonts.sans_semibold()))
             .padding([6, 14])
             .style(ghost_button_style(theme, true))
             .on_press(Message::ConfirmCloseSave),
@@ -1469,7 +1529,7 @@ pub(crate) fn render_unsaved_confirm_modal(
 
     let card = container(
         column![
-            text("Unsaved Changes")
+            text(t.unsaved_title)
                 .size(16)
                 .font(fonts.sans_bold())
                 .color(theme.text_primary),

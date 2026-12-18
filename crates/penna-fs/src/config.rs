@@ -41,6 +41,23 @@ pub enum TitlebarStyle {
     Native,
 }
 
+/// UI language preference persisted in `config.toml`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LanguageSetting {
+    /// Detect OS system locale automatically (falls back to English if unsupported).
+    #[default]
+    System,
+    /// English (`en`).
+    En,
+    /// Korean (`ko`).
+    Ko,
+    /// Japanese (`ja`).
+    Ja,
+    /// Simplified Chinese (`zh-CN`).
+    ZhCn,
+}
+
 /// Readable document column width preset (`PRD-02` `F-04.1`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -84,6 +101,8 @@ pub(crate) const MAX_RECENT_FILES: usize = 15;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppConfig {
+    /// Selected UI language (`System`, `en`, `ko`, `ja`, `zh-cn`).
+    pub language: LanguageSetting,
     /// Selected visual theme.
     pub theme: ThemeSetting,
     /// Prose max-width preset.
@@ -119,6 +138,7 @@ pub struct AppConfig {
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
+            language: LanguageSetting::System,
             theme: ThemeSetting::System,
             readable_width: ReadableWidth::Medium,
             prose_font: DEFAULT_PROSE_FONT.to_string(),

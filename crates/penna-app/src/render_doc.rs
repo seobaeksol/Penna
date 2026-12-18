@@ -59,7 +59,7 @@ pub(crate) fn render_live_document<'a>(
             items.push(render_live_block_editor(app, block, theme));
         } else {
             let rendered = render_block(block, app, theme);
-            let edit_btn = button(text("Edit").size(11.5).font(fonts.sans()))
+            let edit_btn = button(text(app.tr().edit_btn).size(11.5).font(fonts.sans()))
                 .padding([2, 8])
                 .style(ghost_button_style(theme, false))
                 .on_press(Message::StartLiveBlockEdit(idx));
@@ -83,9 +83,10 @@ fn render_live_block_editor<'a>(
     theme: PennaTheme,
 ) -> Element<'a, Message> {
     let fonts = app.active_fonts;
+    let t = app.tr();
     let tab = app.tab();
     let mut controls = row![
-        text("LIVE EDIT")
+        text(t.live_edit_badge)
             .size(11)
             .font(fonts.sans_bold())
             .color(theme.accent_primary),
@@ -96,19 +97,19 @@ fn render_live_block_editor<'a>(
     if matches!(block.kind, BlockKind::Table { .. }) {
         controls = controls
             .push(
-                button(text("+ Row").size(11.5).font(fonts.sans()))
+                button(text(t.table_add_row).size(11.5).font(fonts.sans()))
                     .padding([2, 8])
                     .style(outline_button_style(theme))
                     .on_press(Message::LiveTableAddRow),
             )
             .push(
-                button(text("+ Col").size(11.5).font(fonts.sans()))
+                button(text(t.table_add_col).size(11.5).font(fonts.sans()))
                     .padding([2, 8])
                     .style(outline_button_style(theme))
                     .on_press(Message::LiveTableAddCol),
             )
             .push(
-                button(text("Format").size(11.5).font(fonts.sans()))
+                button(text(t.table_format).size(11.5).font(fonts.sans()))
                     .padding([2, 8])
                     .style(outline_button_style(theme))
                     .on_press(Message::LiveTableFormat),
@@ -118,13 +119,13 @@ fn render_live_block_editor<'a>(
     controls = controls
         .push(space::horizontal())
         .push(
-            button(text("Cancel").size(11.5).font(fonts.sans()))
+            button(text(t.cancel_btn).size(11.5).font(fonts.sans()))
                 .padding([2, 8])
                 .style(outline_button_style(theme))
                 .on_press(Message::CancelLiveBlockEdit),
         )
         .push(
-            button(text("Done").size(11.5).font(fonts.sans_semibold()))
+            button(text(t.done_btn).size(11.5).font(fonts.sans_semibold()))
                 .padding([2, 10])
                 .style(outline_button_style(theme))
                 .on_press(Message::CommitLiveBlockEdit),
@@ -212,13 +213,14 @@ fn wrap_scrollable_doc<'a>(
 }
 
 /// Renders the clickable Table of Contents outline sidebar (`PRD-02` `F-03.2`).
-pub(crate) fn render_toc_panel(
-    toc: &[TocItem],
+pub(crate) fn render_toc_panel<'a>(
+    toc: &'a [TocItem],
+    header_label: &'static str,
     theme: PennaTheme,
     fonts: ActiveFonts,
-) -> Element<'_, Message> {
-    let mut rows: Vec<Element<'_, Message>> = vec![
-        text("OUTLINE")
+) -> Element<'a, Message> {
+    let mut rows: Vec<Element<'a, Message>> = vec![
+        text(header_label)
             .size(11)
             .font(fonts.sans_bold())
             .color(theme.text_muted)
@@ -365,11 +367,15 @@ fn render_block_with_tone<'a>(
             render_code_block(block.id, language.as_deref(), code, app, theme)
         }
         BlockKind::MathBlock { latex } => {
-            render_async_asset(AssetKind::MathBlock, latex, "LaTeX math", app, theme)
+            render_async_asset(AssetKind::MathBlock, latex, app.tr().asset_math, app, theme)
         }
-        BlockKind::MermaidBlock { source } => {
-            render_async_asset(AssetKind::Mermaid, source, "Mermaid diagram", app, theme)
-        }
+        BlockKind::MermaidBlock { source } => render_async_asset(
+            AssetKind::Mermaid,
+            source,
+            app.tr().asset_mermaid,
+            app,
+            theme,
+        ),
         BlockKind::Carousel { slides } => render_carousel(block.id, slides, app, theme),
         BlockKind::List {
             ordered,
@@ -505,11 +511,12 @@ fn render_code_block<'a>(
     theme: PennaTheme,
 ) -> Element<'a, Message> {
     let fonts = app.active_fonts;
+    let t = app.tr();
     let lang_label = language.unwrap_or("text");
     let copy_label = if app.tab().copied_block_id == Some(block_id) {
-        "Copied"
+        t.copied_btn
     } else {
-        "Copy"
+        t.copy_btn
     };
 
     let header = row![
@@ -636,7 +643,7 @@ fn render_async_asset<'a>(
                         .size(14.0)
                         .font(fonts.sans_bold())
                         .color(warn.title),
-                    text(format!("Failed to render {label}: {reason}"))
+                    text(app.locale.failed_to_render(label, reason))
                         .size(12.5)
                         .font(fonts.mono())
                         .color(theme.text_primary),
@@ -661,7 +668,7 @@ fn render_async_asset<'a>(
             column![warning_card, source_card].spacing(8).into()
         }
         None | Some(CachedAsset::Pending) => container(
-            text(format!("Rendering {label}..."))
+            text(app.locale.rendering_asset(label))
                 .size(13)
                 .font(fonts.sans())
                 .color(theme.text_muted),
@@ -680,8 +687,9 @@ fn render_carousel<'a>(
     theme: PennaTheme,
 ) -> Element<'a, Message> {
     let fonts = app.active_fonts;
+    let t = app.tr();
     if slides.is_empty() {
-        return text("(empty carousel)")
+        return text(t.empty_carousel)
             .size(13)
             .font(fonts.sans())
             .color(theme.text_muted)
@@ -698,7 +706,7 @@ fn render_carousel<'a>(
     let slide = &slides[idx];
 
     let prev_enabled = idx > 0;
-    let mut prev_btn = button(text("Previous").size(12.5).font(fonts.sans()))
+    let mut prev_btn = button(text(t.previous_btn).size(12.5).font(fonts.sans()))
         .padding([5, 14])
         .style(pill_button_style(theme, prev_enabled));
     if prev_enabled {
@@ -710,7 +718,7 @@ fn render_carousel<'a>(
     }
 
     let next_enabled = idx + 1 < total;
-    let mut next_btn = button(text("Next").size(12.5).font(fonts.sans()))
+    let mut next_btn = button(text(t.next_btn).size(12.5).font(fonts.sans()))
         .padding([5, 14])
         .style(pill_button_style(theme, next_enabled));
     if next_enabled {

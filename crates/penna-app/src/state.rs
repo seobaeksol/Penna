@@ -19,9 +19,9 @@ use penna_editor::{
     replace_all_in_buffer, should_trigger_slash_menu,
 };
 use penna_fs::{
-    AppConfig, DocumentWatcher, ExternalChangeEvent, ReadableWidth, ReloadPolicy, TabScrollbarMode,
-    ThemeSetting, TitlebarStyle, WorkspaceEntry, atomic_write, decide_reload, fuzzy_score,
-    save_asset_image, scan_workspace_markdown,
+    AppConfig, DocumentWatcher, ExternalChangeEvent, LanguageSetting, ReadableWidth, ReloadPolicy,
+    TabScrollbarMode, ThemeSetting, TitlebarStyle, WorkspaceEntry, atomic_write, decide_reload,
+    fuzzy_score, save_asset_image, scan_workspace_markdown,
 };
 use penna_render::{
     AssetKind, DEFAULT_CACHE_BUDGET_BYTES, RenderAssetKey, RenderOutcome, RenderRequest,
@@ -34,6 +34,7 @@ use crate::chrome::tab_bar_scroll_id;
 use crate::fonts::{
     ActiveFonts, load_preset_font_bytes, load_user_custom_font_bytes, preset_folder_key,
 };
+use crate::i18n::{Locale, UiStrings, resolve_locale, ui_strings};
 use crate::image_bridge::rgba_to_iced_handle;
 use crate::render_doc::doc_scroll_id;
 use crate::tabs::DocumentTab;
@@ -297,6 +298,8 @@ pub enum Message {
     OpenSettingsSection(SettingsSection),
     /// Switch active section inside the open Settings modal.
     SelectSettingsSection(SettingsSection),
+    /// Select active UI language (`System`, `En`, `Ko`, `Ja`, `ZhCn`).
+    SetLanguage(LanguageSetting),
     /// Set `ThemeSetting` (`System` / `Light` / `Dark`).
     SetThemeSetting(ThemeSetting),
     /// Set `TitlebarStyle` (`Compact` / `Native`) and toggle OS decorations.
@@ -359,6 +362,8 @@ pub struct PennaApp {
     pub(crate) mode: AppMode,
     /// Active Light/Dark theme.
     pub(crate) theme: ThemeMode,
+    /// Active resolved runtime UI locale (`En`, `Ko`, `Ja`, `ZhCn`).
+    pub(crate) locale: Locale,
     /// Whether the workspace file tree sidebar is visible.
     pub(crate) show_sidebar: bool,
     /// Whether the TOC sidebar is visible.
@@ -440,6 +445,7 @@ impl PennaApp {
             .unwrap_or_default();
 
         let initial_theme = resolve_initial_theme(config.theme);
+        let locale = resolve_locale(config.language);
         let active_fonts = ActiveFonts::from_config(&config);
         let custom_prose_input = config.prose_font.clone();
         let custom_mono_input = config.mono_font.clone();
@@ -454,6 +460,7 @@ impl PennaApp {
             collapsed_dirs: HashSet::new(),
             mode: startup.mode,
             theme: initial_theme,
+            locale,
             show_sidebar: startup.show_sidebar,
             show_toc: true,
             show_ime_spike_button: debug_ime,
@@ -480,6 +487,11 @@ impl PennaApp {
         app.queue_rich_assets();
         let font_task = app.load_missing_active_fonts(true);
         (app, font_task)
+    }
+
+    /// Returns the static UI translation catalog for the active runtime locale.
+    pub(crate) const fn tr(&self) -> &'static UiStrings {
+        ui_strings(self.locale)
     }
 
     /// Returns a shared reference to the currently active `DocumentTab`.
@@ -582,6 +594,7 @@ impl PennaApp {
             set_msg @ (Message::OpenSettings
             | Message::OpenSettingsSection(_)
             | Message::SelectSettingsSection(_)
+            | Message::SetLanguage(_)
             | Message::SetThemeSetting(_)
             | Message::SetTitlebarStyle(_)
             | Message::SetTabScrollbarMode(_)
@@ -617,7 +630,7 @@ impl PennaApp {
             }
             Message::CopyCode(id, code) => {
                 self.tab_mut().copied_block_id = Some(id);
-                self.status_toast = Some("Copied code block".to_string());
+                self.status_toast = Some(self.tr().toast_copied_code.to_string());
                 clipboard::write(code)
             }
             Message::CarouselStep {
@@ -674,13 +687,14 @@ impl PennaApp {
             }
             Message::ReloadFromDisk => {
                 if let Some(disk_text) = self.tab_mut().conflict_disk_content.take() {
-                    self.reload_buffer(&disk_text, "Reloaded from disk");
+                    let toast = self.tr().toast_reloaded;
+                    self.reload_buffer(&disk_text, toast);
                 }
                 Task::none()
             }
             Message::KeepLocalEdits => {
                 self.tab_mut().conflict_disk_content = None;
-                self.status_toast = Some("Kept local edits".to_string());
+                self.status_toast = Some(self.tr().toast_kept_local.to_string());
                 Task::none()
             }
             _ => Task::none(),
@@ -721,10 +735,17 @@ impl PennaApp {
                 self.open_file_in_tab(&path);
                 Task::none()
             }
-            Message::OpenFileDialog => Task::perform(
-                pick_markdown_file(self.workspace_root.clone()),
-                Message::FileDialogPicked,
-            ),
+            Message::OpenFileDialog => {
+                let t = self.tr();
+                Task::perform(
+                    pick_markdown_file(
+                        self.workspace_root.clone(),
+                        t.dialog_open_markdown,
+                        t.dialog_markdown_filter,
+                    ),
+                    Message::FileDialogPicked,
+                )
+            }
             Message::FileDialogPicked(picked) => {
                 if let Some(path) = picked {
                     self.open_file_in_tab(&path);
@@ -732,7 +753,7 @@ impl PennaApp {
                 Task::none()
             }
             Message::OpenFolderDialog => Task::perform(
-                pick_workspace_folder(self.workspace_root.clone()),
+                pick_workspace_folder(self.workspace_root.clone(), self.tr().dialog_open_workspace),
                 Message::FolderDialogPicked,
             ),
             Message::FolderDialogPicked(picked) => {
@@ -914,7 +935,7 @@ impl PennaApp {
                     self.tab_mut().doc = parse_document(&updated);
                     self.queue_rich_assets();
                     self.refresh_search_matches();
-                    self.status_toast = Some(format!("Replaced {count} occurrences"));
+                    self.status_toast = Some(self.locale.toast_replaced(count));
                 }
                 Task::none()
             }
@@ -944,15 +965,18 @@ impl PennaApp {
                 Task::none()
             }
             Message::LiveTableAddRow => {
-                self.transform_live_table(add_table_row, "Added table row");
+                let toast = self.tr().toast_added_row;
+                self.transform_live_table(add_table_row, toast);
                 Task::none()
             }
             Message::LiveTableAddCol => {
-                self.transform_live_table(add_table_column, "Added table column");
+                let toast = self.tr().toast_added_col;
+                self.transform_live_table(add_table_column, toast);
                 Task::none()
             }
             Message::LiveTableFormat => {
-                self.transform_live_table(format_markdown_table, "Formatted table");
+                let toast = self.tr().toast_formatted_table;
+                self.transform_live_table(format_markdown_table, toast);
                 Task::none()
             }
             _ => Task::none(),
@@ -992,7 +1016,7 @@ impl PennaApp {
                 self.popup = PopupOverlay::None;
                 self.config.readable_width = width;
                 self.save_config_if_enabled();
-                self.status_toast = Some(format!("Width: {width:?}"));
+                self.status_toast = Some(self.locale.width_badge(width));
                 Task::none()
             }
             Message::ToggleCodeLineNumbers => {
@@ -1002,7 +1026,8 @@ impl PennaApp {
             }
             Message::FontLoaded(res) => {
                 if let Err(err) = res {
-                    self.status_toast = Some(format!("Font load warning: {err:?}"));
+                    self.status_toast =
+                        Some(self.locale.toast_font_load_warning(&format!("{err:?}")));
                 }
                 Task::none()
             }
@@ -1110,6 +1135,13 @@ impl PennaApp {
                 self.modal = ModalOverlay::Settings { section };
                 Task::none()
             }
+            Message::SetLanguage(setting) => {
+                self.config.language = setting;
+                self.locale = resolve_locale(setting);
+                self.save_config_if_enabled();
+                self.status_toast = Some(self.locale.toast_language(setting));
+                Task::none()
+            }
             Message::SetThemeSetting(setting) => {
                 self.config.theme = setting;
                 self.theme = resolve_initial_theme(setting);
@@ -1123,21 +1155,21 @@ impl PennaApp {
                 }
                 self.config.titlebar_style = style;
                 self.save_config_if_enabled();
-                self.status_toast = Some(format!("Titlebar: {style:?}"));
+                self.status_toast = Some(self.locale.toast_titlebar(style));
                 self.window_id
                     .map_or_else(Task::none, iced::window::toggle_decorations)
             }
             Message::SetTabScrollbarMode(mode) => {
                 self.config.tab_scrollbar = mode;
                 self.save_config_if_enabled();
-                self.status_toast = Some(format!("Tab scrollbar: {mode:?}"));
+                self.status_toast = Some(self.locale.toast_tab_scrollbar(mode));
                 Task::none()
             }
             Message::AdjustLineHeight(delta) => {
                 let next = ((self.config.line_height + delta) * 10.0).round() / 10.0;
                 self.config.line_height = next.clamp(1.5, 1.9);
                 self.save_config_if_enabled();
-                self.status_toast = Some(format!("Line height: {:.1}", self.config.line_height));
+                self.status_toast = Some(self.locale.toast_line_height(self.config.line_height));
                 Task::none()
             }
             Message::AssetsDirInputChanged(val) => {
@@ -1153,14 +1185,14 @@ impl PennaApp {
                 };
                 self.assets_dir_input.clone_from(&self.config.assets_dir);
                 self.save_config_if_enabled();
-                self.status_toast = Some(format!("Assets folder: {}", self.config.assets_dir));
+                self.status_toast = Some(self.locale.toast_assets_folder(&self.config.assets_dir));
                 Task::none()
             }
             Message::ClearRecentHistory => {
                 self.config.recent_workspaces.clear();
                 self.config.recent_files.clear();
                 self.save_config_if_enabled();
-                self.status_toast = Some("Cleared recent history".to_string());
+                self.status_toast = Some(self.tr().toast_cleared_history.to_string());
                 Task::none()
             }
             _ => Task::none(),
@@ -1289,10 +1321,10 @@ impl PennaApp {
                 self.save_config_if_enabled();
                 self.queue_rich_assets();
                 self.refresh_search_matches();
-                self.status_toast = Some(format!("Opened {}", clean.display()));
+                self.status_toast = Some(self.locale.toast_opened(&clean.display().to_string()));
             }
             Err(err) => {
-                self.status_toast = Some(format!("Open failed: {err}"));
+                self.status_toast = Some(self.locale.toast_open_failed(&err));
             }
         }
     }
@@ -1300,7 +1332,10 @@ impl PennaApp {
     fn open_workspace_folder(&mut self, dir: &Path) {
         let clean = normalize_display_path(dir);
         if !clean.is_dir() {
-            self.status_toast = Some(format!("Folder not found: {}", clean.display()));
+            self.status_toast = Some(
+                self.locale
+                    .toast_folder_not_found(&clean.display().to_string()),
+            );
             return;
         }
         self.workspace_root = Some(clean.clone());
@@ -1321,21 +1356,21 @@ impl PennaApp {
             return;
         }
 
-        self.status_toast = Some(format!("Workspace: {}", clean.display()));
+        self.status_toast = Some(self.locale.toast_workspace(&clean.display().to_string()));
     }
 
     fn refresh_workspace_files(&mut self) {
         let Some(root) = self.workspace_root.as_deref() else {
-            self.status_toast = Some("No workspace folder selected".to_string());
+            self.status_toast = Some(self.tr().toast_no_workspace.to_string());
             return;
         };
         match scan_workspace_markdown(root) {
             Ok(entries) => {
                 self.workspace_files = entries;
-                self.status_toast = Some("Refreshed workspace".to_string());
+                self.status_toast = Some(self.tr().toast_refreshed.to_string());
             }
             Err(err) => {
-                self.status_toast = Some(format!("Refresh failed: {err}"));
+                self.status_toast = Some(self.locale.toast_refresh_failed(&err.to_string()));
             }
         }
     }
@@ -1457,7 +1492,7 @@ impl PennaApp {
                 let offset = item.source_span.start;
                 return self.scroll_to_byte_offset(offset);
             }
-            self.status_toast = Some(format!("Anchor not found: #{slug}"));
+            self.status_toast = Some(self.locale.toast_anchor_not_found(slug));
             return Task::none();
         }
         if url.starts_with("http://") || url.starts_with("https://") {
@@ -1467,7 +1502,7 @@ impl PennaApp {
                     .args(["/C", "start", "", url])
                     .spawn();
             }
-            self.status_toast = Some(format!("Opened browser: {url}"));
+            self.status_toast = Some(self.locale.toast_opened_browser(url));
             return Task::none();
         }
         if Path::new(url).extension().is_some_and(|ext| {
@@ -1477,11 +1512,11 @@ impl PennaApp {
             if resolved.exists() {
                 self.open_file_in_tab(&resolved);
             } else {
-                self.status_toast = Some(format!("Missing file: {url}"));
+                self.status_toast = Some(self.locale.toast_missing_file(url));
             }
             return Task::none();
         }
-        self.status_toast = Some(format!("Link: {url}"));
+        self.status_toast = Some(self.locale.toast_link(url));
         Task::none()
     }
 
@@ -1498,12 +1533,11 @@ impl PennaApp {
             Some("md" | "markdown") => self.open_file_in_tab(path),
             Some(img_ext @ ("png" | "jpg" | "jpeg" | "webp" | "gif" | "svg")) => {
                 let Some(doc_path) = self.tab().file_path.clone() else {
-                    self.status_toast =
-                        Some("Save document first before dropping images".to_string());
+                    self.status_toast = Some(self.tr().toast_save_before_drop.to_string());
                     return;
                 };
                 let Ok(bytes) = std::fs::read(path) else {
-                    self.status_toast = Some("Failed to read dropped image".to_string());
+                    self.status_toast = Some(self.tr().toast_read_image_failed.to_string());
                     return;
                 };
                 match save_asset_image(&doc_path, &self.config.assets_dir, img_ext, &bytes) {
@@ -1512,15 +1546,19 @@ impl PennaApp {
                         let updated = format!("{}{md_img}", self.tab().buffer.text());
                         self.tab_mut().editor_content = text_editor::Content::with_text(&updated);
                         self.apply_source_change(&updated);
-                        self.status_toast = Some(format!("Saved {}", saved.markdown_rel_path));
+                        self.status_toast = Some(self.locale.toast_saved(&saved.markdown_rel_path));
                     }
                     Err(err) => {
-                        self.status_toast = Some(format!("Asset save failed: {err}"));
+                        self.status_toast =
+                            Some(self.locale.toast_asset_save_failed(&err.to_string()));
                     }
                 }
             }
             _ => {
-                self.status_toast = Some(format!("Unsupported drop: {}", path.display()));
+                self.status_toast = Some(
+                    self.locale
+                        .toast_unsupported_drop(&path.display().to_string()),
+                );
             }
         }
     }
@@ -1574,13 +1612,14 @@ impl PennaApp {
                 |s| s.to_string_lossy().into_owned(),
             );
         let suggested = format!("{stem}.{ext}");
+        let t = self.tr();
         match ext {
             "html" => Task::perform(
-                save_export_file(dir, suggested, "HTML Document", "html"),
+                save_export_file(dir, suggested, t.dialog_html_filter, "html"),
                 Message::ExportHtmlPicked,
             ),
             "pdf" => Task::perform(
-                save_export_file(dir, suggested, "PDF Document", "pdf"),
+                save_export_file(dir, suggested, t.dialog_pdf_filter, "pdf"),
                 Message::ExportPdfPicked,
             ),
             _ => Task::none(),
@@ -1599,8 +1638,15 @@ impl PennaApp {
             .map(Path::to_path_buf);
         let html = export_html(&doc, self.theme, &title, base_dir.as_deref());
         match atomic_write(&clean, html.as_bytes()) {
-            Ok(_) => self.status_toast = Some(format!("Exported HTML: {}", clean.display())),
-            Err(err) => self.status_toast = Some(format!("HTML export failed: {err}")),
+            Ok(_) => {
+                self.status_toast = Some(
+                    self.locale
+                        .toast_exported_html(&clean.display().to_string()),
+                );
+            }
+            Err(err) => {
+                self.status_toast = Some(self.locale.toast_html_export_failed(&err.to_string()));
+            }
         }
     }
 
@@ -1617,11 +1663,16 @@ impl PennaApp {
         match export_pdf(&doc, self.theme, &title, base_dir.as_deref()) {
             Ok(bytes) => match atomic_write(&clean, &bytes) {
                 Ok(_) => {
-                    self.status_toast = Some(format!("Exported PDF: {}", clean.display()));
+                    self.status_toast =
+                        Some(self.locale.toast_exported_pdf(&clean.display().to_string()));
                 }
-                Err(err) => self.status_toast = Some(format!("PDF write failed: {err}")),
+                Err(err) => {
+                    self.status_toast = Some(self.locale.toast_pdf_write_failed(&err.to_string()));
+                }
             },
-            Err(err) => self.status_toast = Some(format!("PDF export failed: {err}")),
+            Err(err) => {
+                self.status_toast = Some(self.locale.toast_pdf_export_failed(&err.to_string()));
+            }
         }
     }
 
@@ -1659,7 +1710,7 @@ impl PennaApp {
         self.custom_prose_input.clone_from(&self.config.prose_font);
         self.active_fonts = ActiveFonts::from_config(&self.config);
         self.save_config_if_enabled();
-        self.status_toast = Some(format!("Prose font: {}", self.config.prose_font));
+        self.status_toast = Some(self.locale.toast_prose_font(&self.config.prose_font));
         self.load_missing_active_fonts(false)
     }
 
@@ -1673,7 +1724,7 @@ impl PennaApp {
         self.custom_mono_input.clone_from(&self.config.mono_font);
         self.active_fonts = ActiveFonts::from_config(&self.config);
         self.save_config_if_enabled();
-        self.status_toast = Some(format!("Code font: {}", self.config.mono_font));
+        self.status_toast = Some(self.locale.toast_code_font(&self.config.mono_font));
         self.load_missing_active_fonts(false)
     }
 
@@ -1681,7 +1732,7 @@ impl PennaApp {
         let next = i32::from(self.config.font_size_px) + i32::from(delta);
         self.config.font_size_px = u16::try_from(next.clamp(14, 22)).unwrap_or(16);
         self.save_config_if_enabled();
-        self.status_toast = Some(format!("Font size: {}px", self.config.font_size_px));
+        self.status_toast = Some(self.locale.toast_font_size(self.config.font_size_px));
         Task::none()
     }
 
@@ -1887,7 +1938,8 @@ impl PennaApp {
         if let Some(ExternalChangeEvent::Modified { content, .. }) = external {
             match decide_reload(self.tab().buffer.is_dirty()) {
                 ReloadPolicy::AutoReload => {
-                    self.reload_buffer(&content, "External change reloaded");
+                    let toast = self.tr().toast_external_reloaded;
+                    self.reload_buffer(&content, toast);
                 }
                 ReloadPolicy::ConflictBanner => {
                     self.tab_mut().conflict_disk_content = Some(content);
@@ -1949,8 +2001,14 @@ impl PennaApp {
                 || "untitled.md".to_string(),
                 |name| name.to_string_lossy().into_owned(),
             );
+        let t = self.tr();
         Task::perform(
-            save_markdown_file(dir, suggested),
+            save_markdown_file(
+                dir,
+                suggested,
+                t.dialog_save_markdown,
+                t.dialog_markdown_filter,
+            ),
             Message::SaveAsDialogPicked,
         )
     }
@@ -1961,7 +2019,7 @@ impl PennaApp {
             Ok(_) => {
                 self.config.record_recent_file(clean.clone());
                 self.save_config_if_enabled();
-                self.status_toast = Some(format!("Saved {}", clean.display()));
+                self.status_toast = Some(self.locale.toast_saved(&clean.display().to_string()));
             }
             Err(msg) => self.status_toast = Some(msg),
         }
@@ -1969,7 +2027,7 @@ impl PennaApp {
 
     fn save_active_tab(&mut self) {
         match self.tab_mut().save_to_disk() {
-            Ok(_) => self.status_toast = Some("Saved".to_string()),
+            Ok(_) => self.status_toast = Some(self.tr().toast_saved_plain.to_string()),
             Err(msg) => self.status_toast = Some(msg),
         }
     }
@@ -2141,10 +2199,14 @@ fn normalize_display_path(path: &Path) -> PathBuf {
     }
 }
 
-async fn pick_markdown_file(initial_dir: Option<PathBuf>) -> Option<PathBuf> {
+async fn pick_markdown_file(
+    initial_dir: Option<PathBuf>,
+    title: &'static str,
+    filter_label: &'static str,
+) -> Option<PathBuf> {
     let mut dialog = rfd::AsyncFileDialog::new()
-        .set_title("Open Markdown File")
-        .add_filter("Markdown", &["md", "markdown"]);
+        .set_title(title)
+        .add_filter(filter_label, &["md", "markdown"]);
     if let Some(dir) = initial_dir.filter(|d| d.is_dir()) {
         dialog = dialog.set_directory(dir);
     }
@@ -2154,8 +2216,11 @@ async fn pick_markdown_file(initial_dir: Option<PathBuf>) -> Option<PathBuf> {
         .map(|handle| handle.path().to_path_buf())
 }
 
-async fn pick_workspace_folder(initial_dir: Option<PathBuf>) -> Option<PathBuf> {
-    let mut dialog = rfd::AsyncFileDialog::new().set_title("Open Workspace Folder");
+async fn pick_workspace_folder(
+    initial_dir: Option<PathBuf>,
+    title: &'static str,
+) -> Option<PathBuf> {
+    let mut dialog = rfd::AsyncFileDialog::new().set_title(title);
     if let Some(dir) = initial_dir.filter(|d| d.is_dir()) {
         dialog = dialog.set_directory(dir);
     }
@@ -2168,10 +2233,12 @@ async fn pick_workspace_folder(initial_dir: Option<PathBuf>) -> Option<PathBuf> 
 async fn save_markdown_file(
     initial_dir: Option<PathBuf>,
     suggested_name: String,
+    title: &'static str,
+    filter_label: &'static str,
 ) -> Option<PathBuf> {
     let mut dialog = rfd::AsyncFileDialog::new()
-        .set_title("Save Markdown File")
-        .add_filter("Markdown", &["md", "markdown"])
+        .set_title(title)
+        .add_filter(filter_label, &["md", "markdown"])
         .set_file_name(suggested_name);
     if let Some(dir) = initial_dir.filter(|d| d.is_dir()) {
         dialog = dialog.set_directory(dir);
@@ -2185,11 +2252,11 @@ async fn save_markdown_file(
 async fn save_export_file(
     initial_dir: Option<PathBuf>,
     suggested_name: String,
-    filter_label: &str,
+    filter_label: &'static str,
     ext: &str,
 ) -> Option<PathBuf> {
     let mut dialog = rfd::AsyncFileDialog::new()
-        .set_title(format!("Export {filter_label}"))
+        .set_title(filter_label)
         .add_filter(filter_label, &[ext])
         .set_file_name(suggested_name);
     if let Some(dir) = initial_dir.filter(|d| d.is_dir()) {

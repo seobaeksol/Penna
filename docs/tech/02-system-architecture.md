@@ -1,22 +1,22 @@
-# 시스템 아키텍처 설계서 (System Architecture)
+# System Architecture Specification
 
-| 항목 | 내용 |
+| Field | Value |
 | :--- | :--- |
-| **문서 ID** | `TECH-02` |
-| **버전** | `v1.0` |
-| **작성일** | `2026-12-17` |
-| **상태** | `Ready for Kickoff` |
+| **Document ID** | `TECH-02` |
+| **Version** | `v1.0` |
+| **Date** | `2026-12-17` |
+| **Status** | `Ready for Kickoff` |
 
 ---
 
-## 1. 전체 레이어드 아키텍처
+## 1. Layered Workspace Architecture
 
-Penna는 **UI 프레임워크 비의존성(GUI-Agnostic Core)**을 제1원칙으로 설계합니다. 모든 비즈니스 로직, 마크다운 IR, 텍스트 편집기, 다이어그램/수식 래스터라이저는 GUI 프레임워크(`GPUI`)를 전혀 알지 못하며, 최상위 `penna-app` 크레이트만 화면 배치와 입력 바인딩을 담당합니다.
+Penna is engineered around **UI-Framework-Agnostic Domain Cores**. All Markdown parsing, intermediate representation, rope text editing, syntax highlighting, diagram/math rasterization, and filesystem watching are decoupled from the GUI shell (`penna-app`).
 
 ```mermaid
 flowchart TD
     subgraph AppLayer["UI Shell Layer (crates/penna-app)"]
-        UI["GPUI Windows / Tabs / Split & Reader Views / Theme"]
+        UI["Iced Windows / Tabs / Split, Reader & Live Views / Theme / i18n"]
     end
 
     subgraph EngineLayer["Domain & Rendering Engines"]
@@ -43,32 +43,34 @@ flowchart TD
 
 ---
 
-## 2. Cargo Workspace 크레이트 분할 설계
+## 2. Cargo Workspace Crate Boundaries
 
-| 크레이트 | 의존 대상 | 책임 범위 | 금지 사항 |
+All 4 domain crates enforce `#![forbid(unsafe_code)]`, verified automatically on every run of `cargo verify`:
+
+| Crate | Allowed Dependencies | Responsibilities | Forbidden |
 | :--- | :--- | :--- | :--- |
-| `penna-core` | `pulldown-cmark`, `serde` | 마크다운 파싱, `DocumentIr` 생성, GitHub Alerts/Carousel/Frontmatter 승격, TOC 트리 추출, 바이트 `Range<usize>` 기반 외과적 편집 | 파일 I/O, GPU/GUI 크레이트 의존 금지 |
-| `penna-editor` | `penna-core`, `ropey` | 텍스트 버퍼, 다중 커서/선택, Undo/Redo 트랜잭션, 스마트 리스트/래핑, 슬래시 명령 텍스트 삽입, 줄 번호 ↔ 오프셋 변환 | GUI 이벤트 루프 직접 의존 금지 |
-| `penna-render` | `penna-core`, `syntect`, `resvg`, `tiny-skia`, `image` | 코드 하이라이팅, Mermaid/LaTeX → SVG → RGBA 비트맵 변환, 이미지 디코딩, 백그라운드 워커 풀 및 LRU 텍스처 캐시 | UI 프레임워크 위젯 타입 반환 금지 (순수 RGBA/스타일 스팬 반환) |
-| `penna-fs` | `notify`, `tempfile`, `toml`, `directories` | 안전 파일 읽기/원자적 쓰기, 외부 변경 감시 및 해시 검증, `./assets/` 이미지 저장, `config.toml` 관리 | 마크다운 문법 파싱 금지 |
-| `penna-app` | 위 4개 크레이트 + `gpui` | 데스크톱 윈도우, 멀티 탭, Reader/Split/Live 뷰 렌더링, 스크롤 동기화, 단축키, 클립보드, 다이얼로그 | 파싱·편집 비즈니스 로직 직접 작성 금지 |
+| `penna-core` | `pulldown-cmark`, `serde`, `thiserror` | Markdown parsing, `DocumentIr`, GitHub Alerts/Carousel/Frontmatter promotion, TOC extraction, byte-span `Range<usize>` surgical edits | File I/O (`std::fs`, `notify`, `tempfile`), OS dialogs (`rfd`), sibling crates, GUI crates |
+| `penna-editor` | `penna-core`, `ropey`, `serde`, `thiserror` | Text buffer, selections, Undo/Redo coalescing, smart list/quote continuation, slash snippets, table helpers, search/replace | GUI event loops, `penna-render`, `penna-fs`, `penna-app` |
+| `penna-render` | `penna-core`, `syntect`, `mermaid-rs-renderer`, `latex-rust`, `resvg`, `usvg`, `tiny-skia`, `image`, `lru`, `blake3` | Syntax highlighting, Mermaid/LaTeX -> SVG -> RGBA rasterization, image decoding, worker pool, `128 MB` LRU cache, HTML/PDF export | GUI crates, returning UI widget types (returns pure RGBA buffers or style spans only) |
+| `penna-fs` | `notify`, `notify-debouncer-mini`, `tempfile`, `serde`, `toml`, `directories`, `blake3` | Atomic writes, external change watcher (`last_self_write_hash`), `./assets/` image saving, `config.toml` & Portable marker detection, workspace scan | Markdown parsers (`pulldown-cmark`, `comrak`), sibling crates, GUI crates |
+| `penna-app` | Workspace 4 crates + `iced`, `rfd`, `sys-locale`, `tracing-subscriber` | Desktop window shell, Compact/Native titlebar, tabs, Reader/Split/Live views, shortcuts, dialogs, Settings, runtime i18n | Duplicating parsing or editing business logic inside the UI shell |
 
 ---
 
-## 3. 핵심 도메인 데이터 모델 (`penna-core` / `penna-render`)
+## 3. Core Domain Data Model (`penna-core` / `penna-render`)
 
-모든 블록과 인라인 노드는 원본 마크다운 텍스트의 바이트 구간인 `source_span: Range<usize>`와 증분 리렌더링·캐시 식별을 위한 `block_id: u64`를 보유합니다.
+Every IR node preserves its exact UTF-8 byte range (`source_span: Range<usize>`) and a stable `block_id: u64` for incremental layout and asset caching:
 
 ```rust
 use std::ops::Range;
 
-/// 파싱된 마크다운 문서 전체 표현 (Document Intermediate Representation)
+/// Complete parsed representation of a Markdown document.
 #[derive(Debug, Clone)]
 pub struct DocumentIr {
     pub frontmatter: Option<Frontmatter>,
     pub blocks: Vec<BlockNode>,
     pub toc: Vec<TocItem>,
-    /// 앵커 ID -> blocks 인덱스 매핑용 (문서 내 링크 점프)
+    /// Heading anchor slug -> index into `blocks` for fast internal jumps.
     pub anchors: Vec<(String, usize)>,
 }
 
@@ -81,7 +83,7 @@ pub struct Frontmatter {
 
 #[derive(Debug, Clone)]
 pub struct BlockNode {
-    /// 블록 내용 + 순번 기반 안정 해시 (증분 UI diff 및 캐시 키)
+    /// Content + ordinal hash used for incremental diffing and cache keys.
     pub id: u64,
     pub source_span: Range<usize>,
     pub kind: BlockKind,
@@ -138,9 +140,9 @@ pub enum AlertKind {
 
 #[derive(Debug, Clone)]
 pub struct ListItem {
-    /// Some(true)=완료, Some(false)=미완료, None=일반 리스트
+    /// `Some(true)` = checked, `Some(false)` = unchecked, `None` = plain item.
     pub checked: Option<bool>,
-    /// `[ ]` 또는 `[x]`가 위치한 원본 바이트 범위 (Surgical Edit 용도)
+    /// Exact 3-byte `[ ]` / `[x]` slice for Reader Mode surgical toggles.
     pub checkbox_span: Option<Range<usize>>,
     pub blocks: Vec<BlockNode>,
 }
@@ -160,81 +162,81 @@ pub struct TocItem {
 }
 ```
 
-### 비동기 래스터 에셋 캐시 키 (`penna-render`)
+### Async Raster Asset Cache Key (`penna-render`)
 
-Mermaid, LaTeX, 로컬 이미지는 아래 불변 키로 LRU 캐싱하여 테마 전환·창 크기 조절 시에도 불필요한 재렌더링을 막고 즉각 재사용합니다.
+Mermaid diagrams, LaTeX equations, and local images are keyed by an immutable descriptor so theme toggles and layout resizes hit cached textures cleanly:
 
 ```rust
 #[derive(Debug, Clone, Hash, PartialEq, Eq)]
 pub struct RenderAssetKey {
     pub kind: AssetKind,          // Mermaid | MathBlock | MathInline | LocalImage
-    pub content_hash: u64,        // 원문 소스 또는 파일 경로+mtime 해시
+    pub content_hash: u64,        // Raw source or file path + mtime hash
     pub theme_variant: ThemeMode, // Light | Dark
-    pub scale_x100: u16,          // HiDPI 배율 (예: 150 = 1.5x)
-    pub max_width_px: u32,        // 레이아웃 폭 변경 대응
+    pub scale_x100: u16,          // HiDPI scale factor (e.g., 150 = 1.5x)
+    pub max_width_px: u32,        // Column width constraint
 }
 ```
 
 ---
 
-## 4. 편집 · 파싱 · 비동기 렌더링 파이프라인
+## 4. Non-Blocking Editing, Parsing & Async Render Pipeline
 
-사용자가 타이핑할 때 무거운 작업(Mermaid 레이아웃, LaTeX 수식 조판, 대용량 이미지 디코딩)이 **절대 UI 스레드를 블로킹하지 않도록** 아래와 같이 스레드를 분리합니다.
+Heavy operations (Mermaid graph layout, LaTeX box typesetting, high-DPI SVG/image decoding) never execute on the UI thread:
 
 ```mermaid
 sequenceDiagram
-    participant User as 사용자 입력
-    participant UI as penna-app (UI 스레드)
+    participant User as User Input
+    participant UI as penna-app (UI Thread)
     participant Ed as penna-editor (Ropey)
     participant Core as penna-core (Parser)
-    participant Pool as penna-render (워커 풀)
+    participant Pool as penna-render (Worker Pool)
 
-    User->>UI: 키 입력 (예: 문자/Enter)
-    UI->>Ed: apply_edit(delta) [즉시 < 1ms]
-    Ed-->>UI: 에디터 버퍼 즉시 리페인트 (< 16ms)
+    User->>UI: Keystroke (e.g., char / Enter)
+    UI->>Ed: apply_edit(delta) [< 1ms]
+    Ed-->>UI: Repaint editor buffer (< 16ms)
 
-    Note over UI,Core: 50~80ms 디바운스 후 백그라운드 파싱 트리거
+    Note over UI,Core: Trigger background parse after 50-80ms debounce
     UI->>Core: parse_ir(snapshot_rope)
     Core-->>UI: DocumentIr + BlockId Diff
-    UI->>UI: 텍스트/표/Alert 블록 즉시 레이아웃 갱신
+    UI->>UI: Relayout prose, tables, and Alerts immediately
 
-    loop 미캐시 Mermaid / Math / Image 블록
+    loop Uncached Mermaid / Math / Image blocks
         UI->>Pool: RenderJob(RenderAssetKey, source)
-        Note over Pool: 백그라운드 스레드에서 SVG 생성 및 tiny-skia 래스터화
+        Note over Pool: Generate SVG & tiny-skia RGBA on background thread
         Pool-->>UI: AssetReady(RenderAssetKey, Arc<RgbaImage>)
-        UI->>UI: 플레이스홀더를 선명한 텍스처로 교체
+        UI->>UI: Swap placeholder for rasterized texture
     end
 ```
 
 ---
 
-## 5. 핵심 메커니즘 상세 설계
+## 5. Core Mechanisms
 
-### 5.1 양방향 스크롤 동기화 (Split Mode)
-1. **에디터 → 프리뷰:** 현재 에디터 뷰포트 최상단 줄 번호 `top_line`을 `ropey::Rope::line_to_byte(top_line)`로 바이트 오프셋 `b`로 변환합니다.
-2. `DocumentIr.blocks`는 `source_span.start` 오름차순으로 정렬되어 있으므로 **이진 탐색(`partition_point`)**으로 `b`를 포함하는 블록 `i`를 `O(log N)`에 찾습니다.
-3. 블록 `i` 내부에서의 진행률 `ratio = (b - block.start) / (block.end - block.start)`를 계산해 프리뷰 스크롤 오프셋을 `block_y + ratio * block_height`로 선형 보간합니다.
-4. **프리뷰 → 에디터:** 반대로 프리뷰 최상단 가시 블록 `j`의 픽셀 진행률로부터 대응 바이트 오프셋을 역산해 에디터 줄로 이동합니다.
-5. **무한 루프 방지:** 한쪽 스크롤 이벤트가 상대방을 움직일 때 `sync_guard_source` 플래그로 1프레임 반사 이벤트를 무시합니다.
+### 5.1 Bidirectional Scroll Sync (Split Mode)
+1. **Editor -> Preview:** Convert the top visible editor line `top_line` into a byte offset `b` via `ropey::Rope::line_to_byte(top_line)`.
+2. Since `DocumentIr.blocks` is sorted by ascending `source_span.start`, locate containing block `i` in `O(log N)` using `partition_point`.
+3. Interpolate within block `i` using `ratio = (b - block.start) / (block.end - block.start)` to compute preview scroll position.
+4. **Preview -> Editor:** Invert the top visible preview block's progress to its byte offset and jump the editor line position.
+5. **Echo Loop Prevention:** Guard mutual scroll notifications for one frame with a source flag.
 
-### 5.2 외과적 편집 (Surgical Edit — Reader Mode 체크박스 토글)
-- 사용자가 Reader Mode에서 체크박스(`ListItem.checkbox_span`)를 클릭하면:
-  1. `penna-core::toggle_checkbox(&rope, checkbox_span)`이 원본의 정확히 3바이트 구간(`[ ]` ↔ `[x]`)만 확인 후 교체합니다.
-  2. 문서의 나머지 공백, 줄바꿈 스타일(`CRLF`/`LF`), 주석, 들여쓰기는 1비트도 건드리지 않습니다.
-  3. `penna-fs::atomic_write()`로 즉시 저장(또는Dirty 플래그 정책에 따라 반영)하고, 파일 감시자가 자기 자신의 저장 이벤트를 무시하도록 `last_self_write_hash`를 기록합니다.
+### 5.2 Surgical Edit (Reader Mode Checkbox Toggle)
+When a user clicks a task checkbox (`ListItem.checkbox_span`) in Reader Mode:
+1. `penna-core::toggle_checkbox_in_place()` verifies and swaps only the exact 3-byte `[ ]` <-> `[x]` slice.
+2. Surrounding indentation, comments, blank lines, and `CRLF`/`LF` line endings remain untouched bit-for-bit.
+3. `penna-fs` atomically writes the buffer and updates `last_self_write_hash` so the file watcher suppresses the self-induced event.
 
-### 5.3 외부 파일 변경 처리 (AI 에이전트 협업)
-1. `notify`가 파일 수정 이벤트를 전달하면 `200ms` 디바운싱 후 파일의 `blake3` (또는 SHA-256) 해시를 계산합니다.
-2. 해시가 `last_self_write_hash`와 같으면 **자기 저장 이벤트**로 간주해 무시합니다.
-3. 해시가 다를 때:
-   - `editor.is_dirty() == false`: 디스크 내용을 읽어 `DocumentIr`을 재파싱하고 스크롤 비율/앵커를 보존하며 자동 리로드합니다.
-   - `editor.is_dirty() == true`: 버퍼를 덮어쓰지 않고 UI 상단에 **충돌 배너**를 활성화합니다.
+### 5.3 External File Change Handling (AI Agent Collaboration)
+1. When `notify` reports a modification event, `penna-fs` debounces (`200 ms`) and computes the file's `blake3` hash.
+2. If the hash matches `last_self_write_hash`, the event is ignored as a self-write echo.
+3. Otherwise:
+   - `is_dirty == false`: Read the disk file, re-parse `DocumentIr`, preserve scroll position, and auto-reload.
+   - `is_dirty == true`: Preserve local edits and raise the sticky **Conflict Banner** (`Reload from Disk` / `Keep My Edits`).
 
 ---
 
-## 6. 성능 및 메모리 최적화 전략
+## 6. Performance & Memory Strategy
 
-1. **블록 단위 가상 스크롤 (Virtualized Document List):** `DocumentIr.blocks` 전체를 한 번에 픽셀 위젯으로 전개하지 않고, 뷰포트 위아래 여유 버퍼(예: `+-800px`) 내의 블록만 GPUI 요소로 마운트하여 10,000줄 문서에서도 `120 FPS`를 유지합니다.
-2. **LRU 래스터 캐시 상한선:** `penna-render`의 비트맵 캐시 총량을 `128MB`로 제한하고, 초과 시 최근 미사용(LRU) 텍스처부터 자동 해제합니다.
-3. **고해상도 이미지 다운샘플링:** 4K/8K 로컬 이미지는 프리뷰 폭(`max_width_px * scale_factor`)에 맞게 디코딩 시점에 리사이징한 썸네일을 본문용으로 캐싱하고, 원본 해상도는 라이트박스 클릭 시에만 로드합니다.
-4. **파싱 스냅샷 경량화:** `ropey::Rope`는 `Clone`이 `O(1)`(내부 Arc 공유 스냅샷)이므로 백그라운드 파싱 스레드로 문서를 복사 비용 없이 안전하게 넘길 수 있습니다.
+1. **Virtualized Block Rendering:** Mount only blocks within the visible viewport buffer (`+-800px`) for smooth `>= 60 FPS` (`120 FPS` target) scrolling on 10,000+ line documents.
+2. **Bounded LRU Cache:** Cap decoded RGBA assets in `penna-render` at `128 MB`, evicting least-recently-used textures automatically.
+3. **Thumbnail Downsampling:** Decode large local images at column width (`max_width_px * scale_factor`) for inline rendering, reserving full resolution for the Lightbox modal.
+4. **`O(1)` Rope Snapshots:** Share immutable `ropey::Rope` snapshots across threads with zero full-document copies.

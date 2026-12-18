@@ -2,8 +2,9 @@ use std::thread;
 use std::time::Duration;
 
 use penna_fs::{
-    AppConfig, DocumentWatcher, ExternalChangeEvent, ReadableWidth, ReloadPolicy, TabScrollbarMode,
-    ThemeSetting, TitlebarStyle, atomic_write, decide_reload, read_document, save_asset_image,
+    AppConfig, DocumentWatcher, ExternalChangeEvent, LanguageSetting, ReadableWidth, ReloadPolicy,
+    TabScrollbarMode, ThemeSetting, TitlebarStyle, atomic_write, decide_reload, read_document,
+    save_asset_image,
 };
 use tempfile::tempdir;
 
@@ -87,10 +88,12 @@ fn config_toml_round_trip_and_clamping() -> Result<(), String> {
     let cfg_path = dir.path().join("config.toml");
 
     let def = AppConfig::default();
+    assert_eq!(def.language, LanguageSetting::System);
     assert_eq!(def.tab_scrollbar, TabScrollbarMode::Hidden);
     assert_eq!(def.titlebar_style, TitlebarStyle::Compact);
 
     let mut cfg = AppConfig {
+        language: LanguageSetting::Ko,
         theme: ThemeSetting::Dark,
         readable_width: ReadableWidth::Wide,
         prose_font: "Gowun Batang".to_string(),
@@ -115,6 +118,7 @@ fn config_toml_round_trip_and_clamping() -> Result<(), String> {
     cfg.save_to(&cfg_path).map_err(|e| e.to_string())?;
 
     let loaded = AppConfig::load_from(&cfg_path).map_err(|e| e.to_string())?;
+    assert_eq!(loaded.language, LanguageSetting::Ko);
     assert_eq!(loaded.theme, ThemeSetting::Dark);
     assert_eq!(loaded.readable_width, ReadableWidth::Wide);
     assert_eq!(loaded.readable_width.max_width_px(), Some(960));
@@ -139,6 +143,24 @@ fn config_toml_round_trip_and_clamping() -> Result<(), String> {
         AppConfig::config_path_for_portable_root(dir.path()),
         Some(dir.path().join("config.toml"))
     );
+
+    // Omitting `language` in an older config.toml preserves LanguageSetting::System default.
+    let legacy_path = dir.path().join("legacy.toml");
+    std::fs::write(&legacy_path, "theme = \"dark\"\n").map_err(|e| e.to_string())?;
+    let legacy = AppConfig::load_from(&legacy_path).map_err(|e| e.to_string())?;
+    assert_eq!(legacy.language, LanguageSetting::System);
+
+    for (raw, expected) in [
+        ("en", LanguageSetting::En),
+        ("ko", LanguageSetting::Ko),
+        ("ja", LanguageSetting::Ja),
+        ("zh-cn", LanguageSetting::ZhCn),
+    ] {
+        let p = dir.path().join(format!("lang-{raw}.toml"));
+        std::fs::write(&p, format!("language = \"{raw}\"\n")).map_err(|e| e.to_string())?;
+        let parsed = AppConfig::load_from(&p).map_err(|e| e.to_string())?;
+        assert_eq!(parsed.language, expected);
+    }
     Ok(())
 }
 

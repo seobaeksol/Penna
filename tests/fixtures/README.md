@@ -9,7 +9,7 @@ Per `docs/tech/03-implementation-roadmap.md`, the 7 project specification docume
 the first real-world golden fixtures:
 
 1. `README.md` — Project overview, GitHub Alerts, Markdown tables, internal relative links.
-2. `docs/prd/01-product-overview.md` — Korean/English mixed prose, tables, alerts.
+2. `docs/prd/01-product-overview.md` — Product overview, KPI tables, GitHub Alerts, competitive matrix.
 3. `docs/prd/02-functional-spec.md` — Multi-backtick carousel snippet, inline code, tables, alerts.
 4. `docs/prd/03-ux-and-design-spec.md` — ASCII wireframes, Mermaid `stateDiagram-v2` and `flowchart LR`, design tokens.
 5. `docs/tech/01-tech-stack-evaluation.md` — ADR tables, inline math/code, alerts.

@@ -11,8 +11,8 @@ use std::time::Duration;
 use iced::{Event, Point, Settings, Size, mouse};
 use iced_test::Simulator;
 use penna_app::{
-    AppMode, Message, PennaApp, SettingsSection, active_font_bytes, active_sans_font, app_theme,
-    view,
+    AppMode, LanguageSetting, Message, PennaApp, SettingsSection, active_font_bytes,
+    active_sans_font, app_theme, view,
 };
 
 struct CaptureConfig {
@@ -40,6 +40,7 @@ fn run() -> Result<(), String> {
 
     let (mut app, _) = PennaApp::boot(Some(config.fixture.clone()));
     app.set_persist_config(false);
+    let _ = app.update(Message::SetLanguage(LanguageSetting::En));
     if !app.is_dark() {
         let _ = app.update(Message::ToggleTheme);
     }
@@ -119,8 +120,34 @@ fn run() -> Result<(), String> {
     let _ = app.update(Message::ToggleWidthMenu);
     capture_v1_width_popover(&app, &config.out_dir)?;
 
+    let _ = app.update(Message::ClosePopup);
+    let _ = app.update(Message::OpenSettingsSection(SettingsSection::Appearance));
+    let _ = app.update(Message::SetLanguage(LanguageSetting::Ko));
+    save_snapshot(
+        &mut simulator_for(&app),
+        &app,
+        &config.out_dir,
+        "17-i18n-ko-settings",
+    )?;
+
+    let _ = app.update(Message::SetLanguage(LanguageSetting::Ja));
+    save_snapshot(
+        &mut simulator_for(&app),
+        &app,
+        &config.out_dir,
+        "18-i18n-ja-settings",
+    )?;
+
+    let _ = app.update(Message::SetLanguage(LanguageSetting::ZhCn));
+    save_snapshot(
+        &mut simulator_for(&app),
+        &app,
+        &config.out_dir,
+        "19-i18n-zh-cn-settings",
+    )?;
+
     println!(
-        "UI capture complete -> {} (16 screenshots + Split click verified)",
+        "UI capture complete -> {} (19 screenshots + Split click verified)",
         config.out_dir.display()
     );
     Ok(())

@@ -2,7 +2,7 @@
 ; Build after running: .\scripts\cargo-msvc.cmd dist
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.0"
+  #define MyAppVersion "1.1.0"
 #endif
 #define MyAppName "Penna"
 #define MyAppPublisher "Penna Contributors"
@@ -55,8 +55,10 @@ SolidCompression=yes
 TimeStampsInUTC=yes
 
 [Languages]
-Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
+Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
+Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 
 [CustomMessages]
 english.TaskGroupIcons=Additional icons:
@@ -72,6 +74,20 @@ korean.TaskGroupIntegration=Windows 통합:
 korean.TaskAssocMd=.md 및 .markdown 파일을 Penna로 열도록 연결(&A)
 korean.TaskAddToPath=PATH 환경 변수에 Penna 추가 (터미널에서 "penna" 실행)
 korean.LaunchProgram=%1 실행
+
+japanese.TaskGroupIcons=追加アイコン:
+japanese.TaskDesktopIcon=デスクトップにショートカットを作成する(&D)
+japanese.TaskGroupIntegration=Windows 統合:
+japanese.TaskAssocMd=.md および .markdown ファイルを Penna に関連付ける(&A)
+japanese.TaskAddToPath=PATH 環境変数に Penna を追加 (端末で "penna" を実行可能にする)
+japanese.LaunchProgram=%1 を起動する
+
+chinesesimplified.TaskGroupIcons=附加图标:
+chinesesimplified.TaskDesktopIcon=创建桌面快捷方式(&D)
+chinesesimplified.TaskGroupIntegration=Windows 系统集成:
+chinesesimplified.TaskAssocMd=将 .md 和 .markdown 文件关联到 Penna(&A)
+chinesesimplified.TaskAddToPath=将 Penna 添加到 PATH 环境变量 (支持命令行运行 "penna")
+chinesesimplified.LaunchProgram=启动 %1
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:TaskDesktopIcon}"; GroupDescription: "{cm:TaskGroupIcons}"; Flags: unchecked

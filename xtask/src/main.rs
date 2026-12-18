@@ -6,6 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
+const PKG_VERSION: &str = env!("CARGO_PKG_VERSION");
+
 #[derive(Debug, Clone, Copy)]
 struct ToolSpec {
     name: &'static str,
@@ -146,7 +148,9 @@ fn print_usage() {
     println!(
         "  ui-capture [--out <dir>] [<fixture.md>]  Capture headless UI screenshots via iced_test"
     );
-    println!("  dist                Build release binary, verify KPIs, and stage v1.0.0 bundle");
+    println!(
+        "  dist                Build release binary, verify KPIs, and stage v{PKG_VERSION} bundle"
+    );
 }
 
 fn repo_root() -> Result<PathBuf, String> {
@@ -394,7 +398,7 @@ fn run_dist(root: &Path, cargo: &str) -> Result<(), String> {
     let stage_dir = root
         .join("target")
         .join("dist")
-        .join("penna-1.0.0-windows-x64");
+        .join(format!("penna-{PKG_VERSION}-windows-x64"));
     if stage_dir.exists() {
         fs::remove_dir_all(&stage_dir)
             .map_err(|err| format!("failed to clean {}: {err}", stage_dir.display()))?;
@@ -429,7 +433,7 @@ fn run_dist(root: &Path, cargo: &str) -> Result<(), String> {
     }
 
     println!(
-        "  [OK]   Staged v1.0.0 release bundle -> {}",
+        "  [OK]   Staged v{PKG_VERSION} release bundle -> {}",
         stage_dir.display()
     );
     build_windows_installer(root)?;
@@ -441,7 +445,7 @@ fn run_dist(root: &Path, cargo: &str) -> Result<(), String> {
 #[cfg(windows)]
 fn build_windows_portable_zip(root: &Path, stage_dir: &Path) -> Result<(), String> {
     let dist_dir = root.join("target").join("dist");
-    let portable_dir = dist_dir.join("penna-1.0.0-portable-x64");
+    let portable_dir = dist_dir.join(format!("penna-{PKG_VERSION}-portable-x64"));
     if portable_dir.exists() {
         fs::remove_dir_all(&portable_dir)
             .map_err(|err| format!("failed to clean {}: {err}", portable_dir.display()))?;
@@ -450,18 +454,20 @@ fn build_windows_portable_zip(root: &Path, stage_dir: &Path) -> Result<(), Strin
 
     fs::write(portable_dir.join("penna.portable"), b"portable\n")
         .map_err(|err| format!("failed to write penna.portable: {err}"))?;
-    let portable_note = "\
-Penna v1.0.0 — Portable Edition (Windows x64)\r\n\
+    let portable_note = format!(
+        "\
+Penna v{PKG_VERSION} — Portable Edition (Windows x64)\r\n\
 ==============================================\r\n\
 1. Because `penna.portable` sits next to `penna.exe`, Penna stores `config.toml` and\r\n\
    custom `.ttf`/`.otf` fonts (`fonts\\`) inside this folder instead of `%APPDATA%\\Penna`.\r\n\
 2. Extract anywhere and run `penna.exe` directly — zero installation required.\r\n\
 3. Optional: run `powershell -ExecutionPolicy Bypass -File .\\register-md-assoc.ps1`\r\n\
-   to associate `.md` / `.markdown` files with this portable copy for your user account.\r\n";
+   to associate `.md` / `.markdown` files with this portable copy for your user account.\r\n"
+    );
     fs::write(portable_dir.join("README-PORTABLE.txt"), portable_note)
         .map_err(|err| format!("failed to write README-PORTABLE.txt: {err}"))?;
 
-    let zip_path = dist_dir.join("Penna-1.0.0-Portable-x64.zip");
+    let zip_path = dist_dir.join(format!("Penna-{PKG_VERSION}-Portable-x64.zip"));
     if zip_path.exists() {
         let _ = fs::remove_file(&zip_path);
     }
@@ -496,18 +502,17 @@ fn build_windows_portable_zip(_root: &Path, _stage_dir: &Path) -> Result<(), Str
 
 fn write_sha256_sums(root: &Path) -> Result<(), String> {
     let dist_dir = root.join("target").join("dist");
+    let installer_name = format!("Penna-{PKG_VERSION}-Setup-x64.exe");
+    let portable_name = format!("Penna-{PKG_VERSION}-Portable-x64.zip");
+    let exe_rel = format!("penna-{PKG_VERSION}-windows-x64/penna.exe");
     let candidates = [
+        (installer_name.as_str(), dist_dir.join(&installer_name)),
+        (portable_name.as_str(), dist_dir.join(&portable_name)),
         (
-            "Penna-1.0.0-Setup-x64.exe",
-            dist_dir.join("Penna-1.0.0-Setup-x64.exe"),
-        ),
-        (
-            "Penna-1.0.0-Portable-x64.zip",
-            dist_dir.join("Penna-1.0.0-Portable-x64.zip"),
-        ),
-        (
-            "penna-1.0.0-windows-x64/penna.exe",
-            dist_dir.join("penna-1.0.0-windows-x64").join("penna.exe"),
+            exe_rel.as_str(),
+            dist_dir
+                .join(format!("penna-{PKG_VERSION}-windows-x64"))
+                .join("penna.exe"),
         ),
     ];
     let mut lines = Vec::new();
@@ -548,6 +553,7 @@ fn build_windows_installer(root: &Path) -> Result<(), String> {
     let status = Command::new(&iscc)
         .current_dir(root)
         .arg("-qp")
+        .arg(format!("/DMyAppVersion={PKG_VERSION}"))
         .arg(&iss_path)
         .status()
         .map_err(|err| format!("failed to run {}: {err}", iscc.display()))?;
@@ -558,7 +564,7 @@ fn build_windows_installer(root: &Path) -> Result<(), String> {
     let installer_path = root
         .join("target")
         .join("dist")
-        .join("Penna-1.0.0-Setup-x64.exe");
+        .join(format!("Penna-{PKG_VERSION}-Setup-x64.exe"));
     if let Ok(meta) = fs::metadata(&installer_path) {
         let bytes = meta.len();
         #[allow(clippy::cast_precision_loss)]

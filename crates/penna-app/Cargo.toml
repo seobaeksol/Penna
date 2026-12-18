@@ -25,6 +25,7 @@ penna-render = { path = "../penna-render" }
 penna-fs = { path = "../penna-fs" }
 iced.workspace = true
 rfd.workspace = true
+sys-locale.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]

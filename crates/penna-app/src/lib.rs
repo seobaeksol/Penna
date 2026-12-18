@@ -5,6 +5,7 @@
 
 mod chrome;
 mod fonts;
+mod i18n;
 mod image_bridge;
 mod render_doc;
 mod state;
@@ -24,7 +25,7 @@ use iced::widget::{
 use iced::window;
 use iced::{Alignment, Border, Element, Font, Length, Size, Subscription, Theme};
 use penna_editor::SlashCommand;
-use penna_fs::{ReadableWidth, TitlebarStyle};
+use penna_fs::TitlebarStyle;
 
 use crate::chrome::{
     render_hamburger_menu_popup, render_lightbox_modal, render_quick_open_modal, render_search_bar,
@@ -39,6 +40,7 @@ use crate::theme::{
 };
 
 pub use fonts::default_sans_font as font_sans;
+pub use penna_fs::LanguageSetting;
 pub use state::{AppMode, Message, PennaApp, SettingsSection};
 
 /// Returns a human-readable summary of all wired workspace crates for smoke checks.
@@ -114,7 +116,7 @@ pub fn run_cli() -> ExitCode {
 
 fn title(app: &PennaApp) -> String {
     if app.mode == AppMode::Welcome {
-        "Penna — Start".to_string()
+        app.tr().window_title_start.to_string()
     } else {
         format!("Penna — {}", app.tab().title())
     }
@@ -258,6 +260,7 @@ pub fn view(app: &PennaApp) -> Element<'_, Message> {
             layers.push(render_lightbox_modal(
                 theme,
                 app.active_fonts,
+                app.tr().close_esc,
                 title,
                 handle,
                 *width,
@@ -329,6 +332,7 @@ fn render_compact_resize_handles<'a>() -> Element<'a, Message> {
 
 fn render_top_bar(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message> {
     let fonts = app.active_fonts;
+    let t = app.tr();
     let mode_btn = |label: &'static str, mode: AppMode| {
         let active = app.mode == mode;
         button(text(label).size(12.5).font(if active {
@@ -343,9 +347,9 @@ fn render_top_bar(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message> {
 
     let segmented_modes = container(
         row![
-            mode_btn("Reader", AppMode::Reader),
-            mode_btn("Split", AppMode::Split),
-            mode_btn("Live", AppMode::Live),
+            mode_btn(t.top_reader, AppMode::Reader),
+            mode_btn(t.top_split, AppMode::Split),
+            mode_btn(t.top_live, AppMode::Live),
         ]
         .spacing(2),
     )
@@ -361,7 +365,7 @@ fn render_top_bar(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message> {
     });
 
     let header_title = if app.mode == AppMode::Welcome {
-        "Start".to_string()
+        t.start_title.to_string()
     } else {
         app.tab().title()
     };
@@ -380,7 +384,7 @@ fn render_top_bar(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message> {
     };
 
     let mut top_row = row![
-        button(text("Files").size(12.5).font(fonts.sans()))
+        button(text(t.top_files).size(12.5).font(fonts.sans()))
             .padding([4, 9])
             .style(ghost_button_style(theme, app.show_sidebar))
             .on_press(Message::ToggleSidebar),
@@ -405,13 +409,13 @@ fn render_top_bar(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message> {
 
     top_row = top_row
         .push(
-            button(text("TOC").size(12.5).font(fonts.sans()))
+            button(text(t.top_toc).size(12.5).font(fonts.sans()))
                 .padding([4, 9])
                 .style(ghost_button_style(theme, app.show_toc))
                 .on_press(Message::ToggleToc),
         )
         .push(
-            button(text("Settings").size(12.5).font(fonts.sans()))
+            button(text(t.top_settings).size(12.5).font(fonts.sans()))
                 .padding([4, 9])
                 .style(ghost_button_style(
                     theme,
@@ -432,19 +436,20 @@ fn render_top_bar(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message> {
 
 fn render_conflict_banner(app: &PennaApp, theme: PennaTheme) -> Element<'static, Message> {
     let fonts = app.active_fonts;
+    let t = app.tr();
     let warn = theme.alert_style(penna_core::AlertKind::Warning);
     container(
         row![
-            text("External file change detected while local edits exist.")
+            text(t.conflict_banner_text)
                 .size(13)
                 .font(fonts.sans_bold())
                 .color(warn.title),
             space::horizontal(),
-            button(text("Reload from Disk").size(12).font(fonts.sans()))
+            button(text(t.conflict_reload).size(12).font(fonts.sans()))
                 .padding([4, 10])
                 .style(outline_button_style(theme))
                 .on_press(Message::ReloadFromDisk),
-            button(text("Keep My Edits").size(12).font(fonts.sans()))
+            button(text(t.conflict_keep).size(12).font(fonts.sans()))
                 .padding([4, 10])
                 .style(outline_button_style(theme))
                 .on_press(Message::KeepLocalEdits),
@@ -466,7 +471,12 @@ fn render_reader_body(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message>
     if app.show_toc && !app.tab().doc.toc.is_empty() {
         row![
             doc_view,
-            render_toc_panel(&app.tab().doc.toc, theme, app.active_fonts)
+            render_toc_panel(
+                &app.tab().doc.toc,
+                app.tr().outline_header,
+                theme,
+                app.active_fonts,
+            )
         ]
         .width(Length::Fill)
         .height(Length::Fill)
@@ -481,7 +491,12 @@ fn render_live_body(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message> {
     if app.show_toc && !app.tab().doc.toc.is_empty() {
         row![
             doc_view,
-            render_toc_panel(&app.tab().doc.toc, theme, app.active_fonts)
+            render_toc_panel(
+                &app.tab().doc.toc,
+                app.tr().outline_header,
+                theme,
+                app.active_fonts,
+            )
         ]
         .width(Length::Fill)
         .height(Length::Fill)
@@ -493,15 +508,16 @@ fn render_live_body(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message> {
 
 fn render_split_body(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message> {
     let fonts = app.active_fonts;
+    let t = app.tr();
     let toolbar = row![
         snippet_btn("H2", SlashCommand::H2, theme, fonts),
-        snippet_btn("Todo", SlashCommand::Todo, theme, fonts),
-        snippet_btn("Alert", SlashCommand::Alert, theme, fonts),
-        snippet_btn("Code", SlashCommand::Code, theme, fonts),
-        snippet_btn("Math", SlashCommand::Math, theme, fonts),
+        snippet_btn(t.snippet_todo, SlashCommand::Todo, theme, fonts),
+        snippet_btn(t.snippet_alert, SlashCommand::Alert, theme, fonts),
+        snippet_btn(t.snippet_code, SlashCommand::Code, theme, fonts),
+        snippet_btn(t.snippet_math, SlashCommand::Math, theme, fonts),
         snippet_btn("Mermaid", SlashCommand::Mermaid, theme, fonts),
-        snippet_btn("Table", SlashCommand::Table, theme, fonts),
-        snippet_btn("Carousel", SlashCommand::Carousel, theme, fonts),
+        snippet_btn(t.snippet_table, SlashCommand::Table, theme, fonts),
+        snippet_btn(t.snippet_carousel, SlashCommand::Carousel, theme, fonts),
     ]
     .spacing(6);
 
@@ -631,24 +647,20 @@ fn render_ime_spike_body(app: &PennaApp, theme: PennaTheme) -> Element<'_, Messa
 
 fn render_status_bar(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message> {
     let fonts = app.active_fonts;
+    let t = app.tr();
     let tab = app.tab();
     let cursor = tab.editor_content.cursor().position;
     let words = tab.buffer.word_count();
     let dirty_state = if tab.buffer.is_dirty() {
-        "Modified"
+        t.status_modified
     } else {
-        "Clean"
+        t.status_clean
     };
     let theme_name = match app.theme {
-        penna_render::ThemeMode::Light => "Light",
-        penna_render::ThemeMode::Dark => "Dark",
+        penna_render::ThemeMode::Light => t.theme_light,
+        penna_render::ThemeMode::Dark => t.theme_dark,
     };
-    let width_label = match app.config.readable_width {
-        ReadableWidth::Narrow => "Width: Narrow",
-        ReadableWidth::Medium => "Width: Medium",
-        ReadableWidth::Wide => "Width: Wide",
-        ReadableWidth::Full => "Width: Full",
-    };
+    let width_label = app.locale.width_badge(app.config.readable_width);
     let toast = app.status_toast.as_deref().unwrap_or("");
 
     container(
@@ -660,7 +672,7 @@ fn render_status_bar(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message> 
                     app.popup == PopupOverlay::HamburgerMenu,
                 ))
                 .on_press(Message::ToggleHamburgerMenu),
-            text(format!("Ln {}, Col {}", cursor.line + 1, cursor.column + 1))
+            text(app.locale.ln_col(cursor.line + 1, cursor.column + 1))
                 .size(12)
                 .font(fonts.mono())
                 .color(theme.text_secondary),
@@ -668,7 +680,7 @@ fn render_status_bar(app: &PennaApp, theme: PennaTheme) -> Element<'_, Message> 
                 .size(12)
                 .font(fonts.sans())
                 .color(theme.text_muted),
-            text(format!("{words} words"))
+            text(app.locale.words_count(words))
                 .size(12)
                 .font(fonts.sans())
                 .color(theme.text_secondary),

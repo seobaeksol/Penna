@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-18
+
+### Added
+- Automatic OS system locale detection (`sys-locale`) supporting English (`en`), Korean (`ko`), Japanese (`ja`), and Simplified Chinese (`zh-CN`), with English fallback for unsupported locales and a manual `Language` selector (`System` / `English` / `한국어` / `日本語` / `简体中文`) under `Settings -> Appearance` persisted via `LanguageSetting` in `config.toml`.
+- Localized entry points (`README.md` in English primary plus `docs/i18n/README.{ko,ja,zh-CN}.md`) and 4-language Inno Setup 7 installer (`english`, `korean`, `japanese`, `chinesesimplified`).
+
+### Changed
+- Standardized repository community docs (`CONTRIBUTING.md`, `SECURITY.md`, GitHub issue/PR templates) and internal `PRD` / `TECH` / `DESIGN` specifications to English as the single source of truth.
+- Fixed Rust `1.100.1` `clippy::assert_is_empty` and Cargo manifest warnings in workspace configuration and tests.
+
 ## [1.0.0] - 2026-12-18
 
 ### Added
@@ -41,5 +51,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Portable ZIP:** `Penna-1.0.0-Portable-x64.zip` (self-contained folder with `penna.portable`, bundled fonts, and optional `register-md-assoc.ps1`).
   - Verified `SHA256SUMS.txt` checksums for all release artifacts.
 
-[Unreleased]: https://github.com/seobaeksol/Penna/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/seobaeksol/Penna/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/seobaeksol/Penna/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/seobaeksol/Penna/releases/tag/v1.0.0

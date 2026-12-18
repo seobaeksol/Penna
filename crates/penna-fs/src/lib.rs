@@ -18,8 +18,8 @@ mod workspace;
 
 pub use assets::{SavedAsset, save_asset_image};
 pub use config::{
-    AppConfig, DEFAULT_MONO_FONT, DEFAULT_PROSE_FONT, ReadableWidth, TabScrollbarMode,
-    ThemeSetting, TitlebarStyle,
+    AppConfig, DEFAULT_MONO_FONT, DEFAULT_PROSE_FONT, LanguageSetting, ReadableWidth,
+    TabScrollbarMode, ThemeSetting, TitlebarStyle,
 };
 pub use error::FsError;
 pub use io::{DocumentSnapshot, atomic_write, hash_bytes, read_document};
