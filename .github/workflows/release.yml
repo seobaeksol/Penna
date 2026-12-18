@@ -47,12 +47,23 @@ jobs:
         shell: pwsh
         run: |
           winget install --id JRSoftware.InnoSetup.7 --silent --accept-package-agreements --accept-source-agreements
-          $iscc7 = "C:\Program Files\Inno Setup 7\ISCC.exe"
-          if (-not (Test-Path $iscc7)) {
-            Write-Error "Inno Setup 7 ISCC.exe not found at $iscc7"
+          $candidates = @(
+            "C:\Program Files\Inno Setup 7\ISCC.exe",
+            "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe",
+            "C:\Program Files (x86)\Inno Setup 7\ISCC.exe"
+          )
+          $iscc7 = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc7) {
+            $iscc7 = Get-ChildItem -Path "C:\Program Files", "$env:LOCALAPPDATA\Programs", "C:\Program Files (x86)" -Filter "ISCC.exe" -Recurse -Depth 3 -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -like "*Inno Setup 7*" } |
+              Select-Object -First 1 -ExpandProperty FullName
+          }
+          if (-not $iscc7) {
+            Write-Error "Inno Setup 7 ISCC.exe not found after winget install."
             exit 1
           }
           Write-Output "Detected Inno Setup 7 compiler: $iscc7"
+          "ISCC_PATH=$iscc7" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Verify workspace
         shell: pwsh

@@ -579,16 +579,33 @@ fn build_windows_installer(root: &Path) -> Result<(), String> {
 
 #[cfg(windows)]
 fn find_inno_compiler() -> Option<PathBuf> {
-    const CANDIDATES: &[&str] = &[
+    if let Some(env_path) = env::var_os("ISCC_PATH") {
+        let path = PathBuf::from(env_path);
+        if path.is_file() {
+            return Some(path);
+        }
+    }
+    for candidate in [
         r"C:\Program Files\Inno Setup 7\ISCC.exe",
         r"C:\Program Files (x86)\Inno Setup 7\ISCC.exe",
-        r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
-    ];
-    for candidate in CANDIDATES {
+    ] {
         let path = PathBuf::from(candidate);
         if path.is_file() {
             return Some(path);
         }
+    }
+    if let Some(local_app_data) = env::var_os("LOCALAPPDATA") {
+        let user_iscc7 = PathBuf::from(local_app_data)
+            .join("Programs")
+            .join("Inno Setup 7")
+            .join("ISCC.exe");
+        if user_iscc7.is_file() {
+            return Some(user_iscc7);
+        }
+    }
+    let iscc6 = PathBuf::from(r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe");
+    if iscc6.is_file() {
+        return Some(iscc6);
     }
     let on_path = Command::new("ISCC.exe")
         .arg("-?")
