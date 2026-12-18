@@ -30,15 +30,29 @@ jobs:
         with:
           components: rustfmt, clippy
 
+      - name: Cache Cargo registry & build artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
       - name: Install Inno Setup 7 (winget)
         shell: pwsh
         run: |
-          winget install --id JRSoftware.InnoSetup --silent --accept-package-agreements --accept-source-agreements
+          winget install --id JRSoftware.InnoSetup.7 --silent --accept-package-agreements --accept-source-agreements
           $iscc7 = "C:\Program Files\Inno Setup 7\ISCC.exe"
-          $iscc6 = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc7) -and -not (Test-Path $iscc6)) {
-            Write-Warning "ISCC.exe not detected after winget install; portable ZIP will still be built."
+          if (-not (Test-Path $iscc7)) {
+            Write-Error "Inno Setup 7 ISCC.exe not found at $iscc7"
+            exit 1
           }
+          Write-Output "Detected Inno Setup 7 compiler: $iscc7"
 
       - name: Verify workspace
         shell: pwsh
