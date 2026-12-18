@@ -24,7 +24,6 @@ license = "MIT OR Apache-2.0"
 authors = ["Penna Contributors"]
 description = "100% pure-Rust native Markdown viewer and editor (zero WebView/Electron)"
 repository = "https://github.com/seobaeksol/Penna"
-homepage = "https://github.com/seobaeksol/Penna"
 keywords = ["markdown", "editor", "viewer", "rust", "iced"]
 categories = ["gui", "text-editors"]
 
@@ -47,8 +46,6 @@ tempfile = "3.27"
 serde = { version = "1.0", features = ["derive"] }
 toml = "0.8"
 thiserror = "2.0"
-anyhow = "1.0"
-tracing = "0.1"
 tracing-subscriber = "0.3"
 directories = "6.0"
 blake3 = "1.8"

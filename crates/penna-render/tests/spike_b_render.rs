@@ -31,7 +31,7 @@ fn syntect_highlights_rust_toml_and_unknown_language() {
         ThemeMode::Dark,
     );
     assert_eq!(rust_lines.len(), 3);
-    assert!(!rust_lines[0].spans.is_empty());
+    assert_ne!(rust_lines[0].spans, Vec::new());
 
     let toml_lines = hl.highlight(
         Some("toml"),

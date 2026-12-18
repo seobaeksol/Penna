@@ -229,7 +229,7 @@ fn kitchen_sink_surgical_checkbox_toggle() -> Result<(), String> {
             }
         }
     }
-    assert!(!checkbox_spans.is_empty());
+    assert_ne!(checkbox_spans, Vec::new());
     let (was_checked, first_span) = &checkbox_spans[0];
     assert_eq!(*was_checked, Some(false));
     let mut edited = content.clone();

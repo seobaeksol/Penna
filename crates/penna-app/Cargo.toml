@@ -5,6 +5,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
+description.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [lib]
 name = "penna_app"
@@ -21,7 +25,6 @@ penna-render = { path = "../penna-render" }
 penna-fs = { path = "../penna-fs" }
 iced.workspace = true
 rfd.workspace = true
-tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]

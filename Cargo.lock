@@ -3125,7 +3125,6 @@ dependencies = [
  "penna-fs",
  "penna-render",
  "rfd",
- "tracing",
  "tracing-subscriber",
  "winresource",
 ]
@@ -3161,7 +3160,6 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "toml 0.8.23",
- "tracing",
 ]
 
 [[package]]
@@ -3178,7 +3176,6 @@ dependencies = [
  "syntect",
  "thiserror 2.0.21",
  "tiny-skia 0.12.0",
- "tracing",
  "usvg",
 ]
 
