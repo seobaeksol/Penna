@@ -1,0 +1,85 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and publish (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release-windows-x64:
+    name: Build & Publish Windows x64 (Installer + Portable)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Install Inno Setup 7 (winget)
+        shell: pwsh
+        run: |
+          winget install --id JRSoftware.InnoSetup --silent --accept-package-agreements --accept-source-agreements
+          $iscc7 = "C:\Program Files\Inno Setup 7\ISCC.exe"
+          $iscc6 = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc7) -and -not (Test-Path $iscc6)) {
+            Write-Warning "ISCC.exe not detected after winget install; portable ZIP will still be built."
+          }
+
+      - name: Verify workspace
+        shell: pwsh
+        run: cargo verify
+
+      - name: Build release binary, Installer, Portable ZIP & SHA256SUMS
+        shell: pwsh
+        run: cargo dist
+
+      - name: Extract changelog section for release notes
+        id: changelog
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.event.inputs.tag }}" -ne "") { "${{ github.event.inputs.tag }}" } else { "${{ github.ref_name }}" }
+          $ver = $tag.TrimStart('v')
+          $lines = Get-Content -Path "CHANGELOG.md" -Encoding UTF8
+          $capture = $false
+          $out = New-Object System.Collections.Generic.List[string]
+          foreach ($line in $lines) {
+            if ($line -match "^## \[$([regex]::Escape($ver))\]") {
+              $capture = $true
+              continue
+            }
+            if ($capture -and ($line -match "^## \[" -or $line -match "^\[.*\]: https://")) {
+              break
+            }
+            if ($capture) {
+              $out.Add($line)
+            }
+          }
+          if ($out.Count -eq 0) {
+            $out.Add("Penna $tag release (Windows x64 Installer + Portable ZIP).")
+          }
+          Set-Content -Path "target/dist/RELEASE_NOTES.md" -Value ($out -join "`n") -Encoding UTF8
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          body_path: target/dist/RELEASE_NOTES.md
+          files: |
+            target/dist/Penna-*-Setup-x64.exe
+            target/dist/Penna-*-Portable-x64.zip
+            target/dist/SHA256SUMS.txt

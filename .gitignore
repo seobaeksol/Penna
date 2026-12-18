@@ -1,0 +1,19 @@
+# Rust build outputs
+/target
+**/*.rs.bk
+
+# Note: Cargo.lock is intentionally tracked for binary workspace reproducibility (TECH-03 R6)
+
+# OS & Editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*.tmp
+.idea/
+.vscode/*.local.json
+
+# Logs and temporary directories
+*.log
+tmp/

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0B1120"/>
+    </linearGradient>
+    <linearGradient id="nib" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="52" fill="url(#bg)" stroke="#334155" stroke-width="6"/>
+  <!-- Stylized feather quill + fountain pen nib pointing bottom-left to top-right -->
+  <path d="M196 46 C158 48 118 68 88 104 L62 172 L52 204 L84 194 L152 168 C188 138 208 98 210 60 Z" fill="url(#nib)"/>
+  <!-- Feather barb notch -->
+  <path d="M148 64 L132 94 L158 84 Z" fill="#0F172A"/>
+  <!-- Accent nib collar & tip -->
+  <path d="M62 172 L84 194 L52 204 Z" fill="url(#accent)"/>
+  <!-- Nib slit & breather hole -->
+  <line x1="68" y1="188" x2="132" y2="124" stroke="#0F172A" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="136" cy="120" r="11" fill="url(#accent)"/>
+</svg>
